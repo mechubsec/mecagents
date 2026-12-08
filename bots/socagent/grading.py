@@ -175,6 +175,8 @@ def rules_floor(kind: str, signals: dict, verdict: dict | None) -> tuple[str, st
         reasons.append("severity is critical")
     if kind == "firewall-quiet" and signals.get("still_stale"):
         reasons.append("the firewall is still not logging")
+    if kind in ("deny-spike", "new-high-alert") and signals.get("firing_now"):
+        reasons.append("the firewall's own counters are still rising (Junos, read twice)")
     return ("needs-human", "; ".join(reasons)) if reasons else ("benign", "")
 
 

@@ -5,7 +5,7 @@
 - Linux with systemd user units, Python 3.11+, PyYAML.
 - [Ollama](https://ollama.com) with `qwen3-coder-next` pulled (or set `<AGENT>_MODEL`).
 - [Hermes Agent](https://github.com/NousResearch/hermes-agent) (`hermes` on PATH).
-- A Junos MCP server with a device to audit (pcicomplyagent, bpcheckagent, driftagent). socagent needs an SSDF MCP server and the escalation queue from `socbot`.
+- A Junos MCP server with a device to audit (pcicomplyagent, bpcheckagent, driftagent). socagent needs an SSDF MCP server and the escalation queue from `socbot`; it can also read a log collector, a Junos MCP server and rustsdcmcp (optional, see [socagent](agents/socagent.md#sources-beside-ssdf-optional)).
 - A working [mecbots](https://github.com/mechubsec/mecbots) install, and a Discord server you administer.
 - Skills `parsing-srx-configs`, `pci-ngfw-compliance`, `firewall-best-practices-audit`, `firewall-config-diff` from [`mechubsec/fwskillsshare`](https://github.com/mechubsec/fwskillsshare), installed for Hermes.
 

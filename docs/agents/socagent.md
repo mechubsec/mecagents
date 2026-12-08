@@ -82,10 +82,61 @@ stored verdict is scrubbed after it is checked. The state also records the summa
 
 A model call that fails, times out or is cut off adds a failed "model run finished".
 
+## Sources beside SSDF (optional)
+
+SSDF stays the default and the only source unless `SOCAGENT_SOURCES` says otherwise. Three more gatherers can run beside
+it or instead of it (`sources.py`). Each has the same shape and its own read-only credential and fixed list of queries.
+The model still gets no tools: only code calls them.
+
+| Source | Says | Reads | Per item |
+|---|---|---|---|
+| `ssdf` | what happened, how many, when; the enforcement point | SSDF (as above) | ≤ 6 calls |
+| `collector` | what happened, how many, when, from the SRXs' streamed logs | a log collector's query API (`collector.py`) | ≤ 3 queries, ≤ 3000 lines |
+| `junos` | what is true on the firewall now | a Junos MCP server, read-only (`junos.py`) | ≤ 8 commands, ≤ 3 firewalls |
+| `sdc` | what SDC sees: connection, out-of-band changes, config versions pushed in the window | rustsdcmcp, read-only (`sdc.py`) | ≤ 4 calls |
+
+- **History first.** `ssdf` and `collector` run first and hand on leads: the busiest pairs (with ports and zones from
+  the logs), the firewalls involved and the rules seen. `junos` and `sdc` follow those leads. SSDF's flow rows name no
+  firewall, so for a deny spike `junos` and `sdc` need the collector to name one.
+- **Merging.** Each source's summary goes under a `SOURCE <name>` header with its own budget (3000 characters for
+  `ssdf` and `collector`, 1500 for `junos` and `sdc`). Signals merge so the floor only gets stricter. A failed source is
+  written in as `not available (...)`. The item is "could not run" only when every source failed. A source that cannot
+  tell something leaves that signal out: `sdc` never reports `last_hour`.
+- **Collector.** The SRXs stream their security logs (`mode stream`, never event mode: local logging loads the control
+  plane). Which collector depends on the deployment, so a backend (`SOCAGENT_COLLECTOR`) maps three fixed operations
+  (count, newest lines, lines per firewall per hour) onto it. `loki` (Alloy and Loki) uses only Loki's query endpoints
+  and works today. `sdc` cannot be built: SDC can receive the streamed logs, but its public API has no log or event
+  query endpoint, so that backend reports "not available". The lines must be `sd-syslog`: code reads only the RFC 5424
+  header and the `key="value"` pairs. Retention of 7 days (the deployment default) is enough: socagent needs 24 hours,
+  and 48 for a quiet firewall.
+- **Junos.** Only counter reads and filtered lookups: `show security policies hit-count` and `show security idp attack
+  table`, each read twice 60 seconds apart; live sessions for one address pair; `show security match-policies` for that
+  pair; for a quiet firewall, device facts, `show system uptime` and `show configuration security log`. It never reads
+  logs from the box and never dumps the session table. Every value is validated before it goes into a command, and the
+  command must start with one of the gatherer's prefixes. Give the server's allowlist the same prefixes and no pipes.
+- **SDC.** One device-list page, then each device's config versions. The intended firewall and IPS rules are not read
+  yet: the mapping from device to policy is not verified on a live tenant.
+- **New floor rule.** Junos counters still rising (`firing_now`) raise a benign deny-spike or alert reading.
+- **Names.** A firewall can have a different name in each place. `SOCAGENT_FIREWALL_MAP` points to a JSON file
+  `{name: {collector: .., junos: .., sdc: ..}}`.
+
+The collector gatherer has run read-only against the lab's Loki (SRX08, SRX07, SRX03) for all three kinds. That live run
+found a bug that the synthetic tests missed, now fixed: Loki leaves empty hours out of a rate series. The Junos parsers
+are written against real SRX08 output. Neither the Junos nor the SDC gatherer has run end to end through its MCP server
+yet, and no judging run has used more than SSDF.
+
 ## Configuration
 
 | Variable | Default |
 |---|---|
+| `SOCAGENT_SOURCES` | `ssdf` (comma-separated: `ssdf`, `collector`, `junos`, `sdc`) |
+| `SOCAGENT_COLLECTOR` | `loki` (or `sdc`, which reports not available) |
+| `SOCAGENT_COLLECTOR_URL` | `http://127.0.0.1:3100`; optional `SOCAGENT_COLLECTOR_TOKEN` (read-only bearer) |
+| `SOCAGENT_LOKI_SELECTOR` / `SOCAGENT_LOKI_FIREWALL_LABEL` / `SOCAGENT_LOKI_TENANT` | `{job="srx"}` / `host` / none |
+| `SOCAGENT_JUNOS_MCP` | `junos-socagent` (a read-only token naming `execute_junos_command` and `gather_device_facts`) |
+| `SOCAGENT_JUNOS_DELTA_SECONDS` | `60` |
+| `SOCAGENT_SDC_MCP` / `SOCAGENT_SDC_TENANT` | `sdc-socagent` / none (required for `sdc`) |
+| `SOCAGENT_FIREWALL_MAP` | none |
 | `SOCAGENT_MCP` | `ssdf-socagent` (the collector's own SSDF entry; the model never gets it) |
 | `SOCAGENT_MODEL` | `qwen3-coder-next:latest` |
 | `SOCAGENT_OLLAMA_URL` | `LABBOTS_OLLAMA_URL`, else `http://127.0.0.1:11434` |

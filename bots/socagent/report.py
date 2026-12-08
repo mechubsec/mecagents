@@ -37,8 +37,14 @@ def item_block(item: dict) -> list[str]:
     lines.append(f"{'🟢 PASS' if item.get('passed') else '🔴 FAIL'}: {sum(1 for _, ok, _ in criteria if ok)} of {len(criteria)} criteria"
                  + (f"; failed: {'; '.join(failed)}" if failed else ""))
     calls = item.get("code_calls", [])
-    lines.append(f"Code gathered: {len(calls)} SSDF queries ({defang(', '.join(sorted({call['tool'] for call in calls})), 100)}), "
-                 f"{item.get('evidence_rows', 0)} matching rows; the model was offered no tools")
+    if item.get("sources"):  # more than one source: calls are tagged `<source>:<tool>`, counted per source
+        per_source = {name: sum(1 for call in calls if call["tool"].startswith(f"{name}:")) for name in item["sources"]}
+        failed = set(item.get("sources_failed", []))
+        lines.append("Code gathered: " + ", ".join(f"{name} {'not available' if name in failed else per_source[name]}" for name in item["sources"])
+                     + f" ({len(calls)} queries), {item.get('evidence_rows', 0)} matching rows; the model was offered no tools")
+    else:
+        lines.append(f"Code gathered: {len(calls)} SSDF queries ({defang(', '.join(sorted({call['tool'] for call in calls})), 100)}), "
+                     f"{item.get('evidence_rows', 0)} matching rows; the model was offered no tools")
     reading = item.get("reading") or {}
     raised = (f"🔺 rules-raised to {READINGS.get(reading.get('final'), 'needs-human')}: {defang(reading.get('reason', ''), 200)}"
               if reading.get("raised") else "")
@@ -49,7 +55,7 @@ def item_block(item: dict) -> list[str]:
         lines.append(raised)
     lines.append(defang(verdict["summary"], 400))
     if verdict["status"] == "unsupported":
-        lines.append("⚠️ unsupported: none of the entities it cites appears in the SSDF data for this item")
+        lines.append("⚠️ unsupported: none of the entities it cites appears in the data code fetched for this item")
     lines.append(f"Evidence: {verdict['seen']} entities seen, {verdict['not_seen']} not seen (seen = found in data code fetched itself)")
     for entry in verdict["evidence"][:SHOWN]:
         marks = ", ".join(f"{defang(entity['entity'], 80)} {'seen' if entity['seen'] else 'not seen'}" for entity in entry["entities"]) or "no entities cited"

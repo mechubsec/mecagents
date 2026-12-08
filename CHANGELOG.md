@@ -6,6 +6,7 @@
 - socagent: new criteria (no tools offered, valid structured verdict, at least one cited entity seen) replace the tool-use criteria. Evidence entries no longer name a tool. A fixed rules floor raises a `benign` reading to `needs-human` (reported as rules-raised) for denies or alerts in the last hour, a critical alert, a firewall still quiet, or an unsupported or missing verdict.
 - socagent: new `SOCAGENT_OLLAMA_URL` and `SOCAGENT_NUM_CTX`; `SOCAGENT_PROFILE` is no longer read.
 - lib/agent.py: `run_ollama_judge` and `offered_tools` for a judge that gets no tools.
+- socagent: optional sources beside SSDF (`SOCAGENT_SOURCES`, default `ssdf`, unchanged). `collector` reads the SRXs' streamed logs (stream mode) through a backend. `loki` (Alloy and Loki) works. `sdc` reports not available, because SDC's API has no log query endpoint. `junos` does cheap live reads only: counters read twice, filtered lookups, and for a quiet firewall its facts, uptime and log config. `sdc` adds context: device state, out-of-band changes, config versions in the window. Summaries merge under per-source budgets, a failed source is noted, and the item fails only when every source fails. New floor rule: Junos counters still rising raise a benign reading. The summary helpers moved to `summary.py`.
 
 ## 0.0.5
 

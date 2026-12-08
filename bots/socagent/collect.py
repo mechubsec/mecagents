@@ -10,7 +10,9 @@
   3. code checks: the verdict is parsed strictly, every entity it cites is marked seen or not seen in the data code
      fetched, and a fixed rules floor raises a reading the data contradicts (an ongoing deny spike is never benign).
 
-There is no answer key. Posts nothing; report.py reads the state.
+There is no answer key. Posts nothing; report.py reads the state. SOCAGENT_SOURCES adds sources beside SSDF (sources.py):
+  collector (streamed logs), junos (live state) and sdc (context); see each module.
+
 
 Safety: the model is offered no tool at all (the request is checked before it is sent and the reply's tool calls are
 recorded, never run), its token-holding queries are made by code only, from a fixed list, its text is untrusted (stored
@@ -18,18 +20,18 @@ and graded, never executed), and this script changes nothing anywhere."""
 
 import json
 import os
-import re
 import sys
 import time
 from collections import Counter
-from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agent  # noqa: E402
 import grading  # noqa: E402
+import sources  # noqa: E402
 from mcp import mcp_call_tools  # noqa: E402
+from summary import SUMMARY_CAP, capped, clean, entity_lines, iso, pairs_from, tally, top  # noqa: E402,F401
 
 SSDF_MCP = os.environ.get("SOCAGENT_MCP", "ssdf-socagent")  # entry in the Hermes config holding a read-only token for one SSDF principal; only this code reads it
 MODEL = os.environ.get("SOCAGENT_MODEL", "qwen3-coder-next:latest")
@@ -46,11 +48,8 @@ HERE = Path(__file__).resolve().parent
 DENY_ACTIONS = ("flow_session_deny", "flow_deny", "flow_drop")
 ALERT_PROVIDERS = ("juniper", "paloalto", "unifi")
 ALERT_LIMIT, FLOW_LIMIT = 500, 1000  # per call; a reply that reaches it makes every count a floor
-SUMMARY_CAP = 6000  # characters of summary the model gets
-ENTITY_LINES = 8  # lines per section (sources, destinations, rules, zones)
 ENFORCEMENT_PAIRS = 3  # explain_access calls per item: the busiest (source, destination) pairs
 CONFIGURED_SHOWN = 6  # configured rules listed per enforcement line
-CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
 
 
 # --- queue -----------------------------------------------------------------------------------------------
@@ -76,63 +75,7 @@ def read_queue(path: Path, now: float):
     return items, ""
 
 
-# --- code gathers ----------------------------------------------------------------------------------------
-
-def iso(moment: float | None) -> str:
-    """Epoch seconds as `YYYY-MM-DDTHH:MM:SSZ`, or `?`."""
-    return "?" if moment is None else datetime.fromtimestamp(moment, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def clean(value, cap: int = 80) -> str:
-    """A log-derived value made safe for one summary line: unwrapped, control characters and newlines gone, `<` escaped
-    (so it cannot close a tag), capped."""
-    text = CONTROL.sub(" ", str(grading.unwrap(value) if value is not None else "")).strip().replace("<", "\\u003c")
-    return text[:cap] or "-"
-
-
-def tally(rows: list, field: str, hour_start: float, peer: str | None = None, extra: tuple = ()) -> list[dict]:
-    """Rows grouped by `field` (one entity per group), busiest first: count, last-hour count, first and last seen, and the
-    distinct values of `peer` and of each `extra` field (ports, rules, zones...)."""
-    groups: dict[str, dict] = {}
-    for row in rows:
-        key = clean(row.get(field))
-        if key == "-":
-            continue
-        moment = grading.row_time(row)
-        group = groups.setdefault(key, {"value": key, "count": 0, "last_hour": 0, "first": None, "last": None, "peers": Counter(), **{name: Counter() for name in extra}})
-        group["count"] += 1
-        if moment is not None:
-            group["last_hour"] += moment > hour_start
-            group["first"] = moment if group["first"] is None else min(group["first"], moment)
-            group["last"] = moment if group["last"] is None else max(group["last"], moment)
-        if peer and row.get(peer) not in (None, ""):
-            group["peers"][clean(row.get(peer))] += 1
-        for name in extra:
-            if row.get(name) not in (None, ""):
-                group[name][clean(row.get(name), 40)] += 1
-    return sorted(groups.values(), key=lambda group: (-group["count"], group["value"]))
-
-
-def top(counter: Counter, shown: int = 3) -> str:
-    """The `shown` most common values of a Counter, comma-separated, with `+N more`."""
-    names = [name for name, _ in counter.most_common(shown)]
-    return (",".join(names) or "-") + (f" (+{len(counter) - shown} more)" if len(counter) > shown else "")
-
-
-def entity_lines(label: str, noun: str, groups: list[dict], peer_label: str, extra: dict) -> list[str]:
-    """One line per entity: `<label> <value> <noun>=N last_hour=M first=.. last=.. <peer_label>=.. <extra>=..`,
-    at most ENTITY_LINES, then a count of what was left out."""
-    lines = []
-    for group in groups[:ENTITY_LINES]:
-        parts = [f"{label} {group['value']}", f"{noun}={group['count']}", f"last_hour={group['last_hour']}", f"first={iso(group['first'])}", f"last={iso(group['last'])}"]
-        if peer_label:
-            parts.append(f"{peer_label}={top(group['peers'])}")
-        parts += [f"{name}={top(group[field])}" for name, field in extra.items()]
-        lines.append(" ".join(parts))
-    if len(groups) > ENTITY_LINES:
-        lines.append(f"{label} ... {len(groups) - ENTITY_LINES} more not listed")
-    return lines
-
+# --- code gathers: SSDF ----------------------------------------------------------------------------------
 
 def enforcement(ask_optional, rows: list) -> tuple[list[str], set]:
     """(lines, identity values) for the busiest (source, destination) pairs: explain_access names the firewalls on the path
@@ -158,14 +101,6 @@ def enforcement(ask_optional, rows: list) -> tuple[list[str], set]:
         values |= {control.split("(")[0].lower() for control in shown}
     return lines, values
 
-
-def capped(lines: list[str]) -> str:
-    """The summary lines joined, cut at SUMMARY_CAP characters on a line boundary with a note saying so."""
-    text = "\n".join(lines)
-    if len(text) <= SUMMARY_CAP:
-        return text
-    cut = text[:SUMMARY_CAP].rsplit("\n", 1)[0]
-    return cut + f"\n[summary cut at {len(cut)} characters: more in the data than shown]"
 
 
 def fetch_item_data(item: dict, at: float, call=None, since: float | None = None) -> dict:
@@ -252,7 +187,37 @@ def fetch_item_data(item: dict, at: float, call=None, since: float | None = None
     values: set = set(extra_values)
     for row in rows:
         values |= grading.identity_values(row)
-    return {"values": values, "rows": len(rows), "summary": capped(lines), "signals": signals, "calls": made}
+    return {"values": values, "rows": len(rows), "summary": capped(lines), "signals": signals, "calls": made, "leads": ssdf_leads(kind, facts, rows)}
+
+
+def ssdf_leads(kind: str, facts: dict, rows: list) -> dict:
+    """What the live-state and context sources should look at, from SSDF's rows: the busiest pairs (with ports and zones
+    where SSDF has them), the firewalls involved, and the rules seen. SSDF flow rows name no firewall, so for a deny
+    spike `firewalls` stays empty unless the collector supplies them."""
+    if kind == "firewall-quiet":
+        return {"pairs": [], "firewalls": [clean(facts.get("firewall"))], "rules": []}
+    mapped = [{"source_ip": row.get("source_ip"), "destination_ip": row.get("destination_ip"), "destination_port": row.get("destination_port"),
+               "source_port": row.get("source_port"), "from_zone": row.get("ingress_zone") or row.get("observer_ingress_zone"),
+               "to_zone": row.get("egress_zone") or row.get("observer_egress_zone"), "observer": row.get("observer")} for row in rows if isinstance(row, dict)]
+    rules = [name for name, _ in Counter(clean(row.get("rule_name")) for row in rows if isinstance(row, dict) and row.get("rule_name")).most_common(3)]
+    firewalls = [clean(facts.get("observer"))] if kind == "new-high-alert" else []
+    return {"pairs": pairs_from(mapped), "firewalls": firewalls, "rules": rules}
+
+
+# --- all sources -----------------------------------------------------------------------------------------
+
+def gather(item: dict, at: float, since: float | None, names: list[str]) -> dict:
+    """The item's data from the selected sources (sources.py): SSDF alone is fetch_item_data as it is; more than one is
+    merged under SOURCE headers, after a shared ITEM and WINDOW header."""
+    import collector
+    import junos
+    import sdc
+
+    gatherers = {"ssdf": lambda item, at, since, leads: fetch_item_data(item, at, since=since),
+                 "collector": collector.gather, "junos": junos.gather, "sdc": sdc.gather}
+    start = at - 24 * 3600 - QUERY_SLACK if since is None else since
+    header = [f"ITEM {clean(item['id'], 40)} ({item['kind']})", f"WINDOW {iso(start)} .. {iso(at)} (socbot's 24 h); LAST HOUR = after {iso(at - LAST_HOUR)}"]
+    return sources.gather_all(item, at, since, names, gatherers, header)
 
 
 # --- the model judges ------------------------------------------------------------------------------------
@@ -277,10 +242,15 @@ def investigate(item: dict, at: float, since: float | None = None) -> dict:
     tools, code parses and verifies the verdict, applies the rules floor and grades the run. Returns the item's record.
     An unreachable SSDF server is "could not run" (no model run); a failed model call is graded as a failure."""
     record = {**item, "outcome": "running"}
+    names: list[str] = []
     try:
-        data = fetch_item_data(item, at, since=since)
+        names = sources.selected()
+        data = gather(item, at, since, names)
     except Exception as exc:
-        return {**record, "outcome": "could not run", "reason": f"SSDF did not answer ({type(exc).__name__}: {str(exc)[:200]})"}
+        who = "SSDF" if names == ["ssdf"] else "the sources"
+        return {**record, "outcome": "could not run", "reason": f"{who} did not answer ({type(exc).__name__}: {str(exc)[:200]})"}
+    if len(names) > 1:
+        record.update(sources=names, sources_failed=data.get("failed", []))
     record.update(evidence_rows=data["rows"], evidence_summary=data["summary"], signals=data["signals"],
                   code_calls=[{"tool": tool, "arguments": arguments} for tool, arguments in data["calls"]])
     body = build_request(item, data["summary"])
