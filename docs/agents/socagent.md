@@ -124,8 +124,11 @@ The collector gatherer has run read-only against the lab's Loki (SRX08, SRX07, S
 found a bug that the synthetic tests missed, now fixed: Loki leaves empty hours out of a rate series. The Junos gatherer
 has run end to end against SRX08 (vSRX 24.4R2) through JMCP for all three kinds, using its own MCP text client: 6, 4
 and 3 commands, all parsed. Counters reset at reboot, so a policy or signature that has not fired since reads 0 or "not
-in the attack table", and neither sets `firing_now`. The SDC gatherer has not run against a live tenant, and no judging
-run has used more than SSDF.
+in the attack table", and neither sets `firing_now`. The SDC gatherer has run against a live tenant for all three
+kinds. That run showed SDC's device `name` can be a generated id, with the firewall's hostname only in
+`system_info.host_name`, and the connection state in `combined_state` (`UP`). The gatherer now matches on both names and
+reads those fields. The config versions were refused (HTTP 403): the lab's read token is not scoped for
+`list_sdc_config_versions`, so that part has not been seen live. No judging run has used more than SSDF.
 
 ## Configuration
 

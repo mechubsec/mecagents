@@ -3,14 +3,18 @@ events or counters, so it cannot say what happened or whether it is still happen
 It can say whether SDC still reaches the device, whether the device was changed outside SDC, and whether SDC pushed a
 config version inside socbot's window (a deny spike ten minutes after a policy change reads differently).
 
-Per item: one `list_sdc_devices` page to find the firewalls by name, then `list_sdc_config_versions` for each (at most
-MAX_DEVICES). At most 4 calls. For firewall-quiet, a device SDC also sees as disconnected sets `still_stale`.
+Per item: one `list_sdc_devices` page to find the firewalls, then `list_sdc_config_versions` for each (at most
+MAX_DEVICES). At most 4 calls. A firewall is found by SDC's device `name` or by `system_info.host_name`: on a live tenant
+(2026-12-08) the `name` was a generated id and the hostname (SRX08) was only in system_info. The connection state is
+`combined_state` (then `login_connection_state`), `UP` when connected. For firewall-quiet, a device SDC sees as not
+connected sets `still_stale`.
 
 Not yet here: the intended firewall and IPS rules (`list_sdc_firewall_rules`, `list_sdc_ips_rules`). They need the
 device's policy, and the mapping from device to policy is not verified on a live tenant.
 
-The response fields are read leniently (several names per field), because the vendored spec's response schemas do not
-resolve cleanly and nothing here has run against a live tenant yet."""
+The device fields above were read from a live tenant. The config-version entries were not: the lab's read token was
+refused `list_sdc_config_versions` (HTTP 403), so their time and version fields are still read leniently (several names
+per field)."""
 
 import os
 import sys
@@ -27,7 +31,7 @@ TENANT = os.environ.get("SOCAGENT_SDC_TENANT", "")
 TOOLS = ("list_sdc_devices", "list_sdc_config_versions")
 PAGE = 100
 MAX_DEVICES, VERSIONS_SHOWN = 3, 3
-CONNECTED = {"connected", "up", "online", "reachable"}
+CONNECTED = {"up", "connected", "online", "reachable"}  # combined_state and login_connection_state read UP on a live tenant
 
 
 def field(entry: dict, *names):
@@ -77,18 +81,24 @@ def gather(item: dict, at: float, since: float | None, leads: dict, call=None, m
         return {"values": values, "rows": 0, "summary": "\n".join(lines), "signals": signals, "calls": made}
     page = ask("list_sdc_devices", {"from": 0, "size": PAGE})
     devices = [entry for entry in page.get("items") or [] if isinstance(entry, dict)]
-    by_name = {str(field(entry, "name", "hostname", "device_name") or "").lower(): entry for entry in devices}
+    by_name: dict = {}
+    for entry in devices:  # SDC's `name` can be a generated id; the firewall's own hostname is in system_info.host_name
+        info = entry.get("system_info") if isinstance(entry.get("system_info"), dict) else {}
+        for known in (field(entry, "name", "hostname", "device_name"), field(info, "host_name", "hostname")):
+            if known:
+                by_name.setdefault(str(known).lower(), entry)
     more = " (first page only: the tenant has more devices)" if page.get("continuation_token") or len(devices) >= PAGE else ""
     for firewall in wanted:
         device = by_name.get(firewall.lower())
         if device is None:
             lines.append(f"DEVICE {clean(firewall, 40)}: not found in SDC{more}")
             continue
-        status = field(device, "connection_status", "status", "connectivity", "device_status")
+        status = field(device, "combined_state", "login_connection_state", "connection_status", "status")
         drift = (device.get("oob_drift") or {}).get("state") if isinstance(device.get("oob_drift"), dict) else None
-        lines.append(f"DEVICE {clean(firewall, 40)} sdc_status={clean(status, 30)} config_state={clean(field(device, 'device_config_state'), 30)}"
-                     f" sync={clean(field(device, 'device_sync_status'), 30)} out_of_band={clean(drift, 30)}")
-        values.add(firewall.lower())
+        lines.append(f"DEVICE {clean(firewall, 40)} sdc_state={clean(status, 30)} login={clean(field(device, 'login_connection_state'), 30)}"
+                     f" management={clean(field(device, 'management_state'), 30)} sync={clean(field(device, 'device_sync_status'), 30)}"
+                     f" config_state={clean(field(device, 'device_config_state'), 30)} out_of_band={clean(drift, 30)}")
+        values |= {firewall.lower(), str(field(device, "name") or "").lower()} - {""}
         if kind == "firewall-quiet" and status is not None:
             signals["still_stale"] = signals.get("still_stale", False) or str(status).lower() not in CONNECTED
         uuid = field(device, "uuid", "id", "device_uuid", "device_id")
@@ -98,7 +108,8 @@ def gather(item: dict, at: float, since: float | None, leads: dict, call=None, m
         try:
             reply = ask("list_sdc_config_versions", {"device_uuid": str(uuid)})
         except Exception as exc:
-            lines.append(f"CONFIG {clean(firewall, 40)}: not available ({clean(str(exc), 100)})")
+            refused = " (refused: is the token scoped for list_sdc_config_versions?)" if "403" in str(exc) else ""
+            lines.append(f"CONFIG {clean(firewall, 40)}: not available ({clean(str(exc), 100)}){refused}")
             continue
         entries = [entry for entry in reply.get("items") or reply.get("versions") or [] if isinstance(entry, dict)]
         stamped = [(moment(field(entry, "created_at", "creation_time", "timestamp", "created", "commit_time", "time")), entry) for entry in entries]

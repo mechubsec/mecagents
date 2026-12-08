@@ -380,20 +380,34 @@ def fake_sdc(sent, devices, versions):
 def test_sdc_reports_device_state_and_config_versions_inside_the_window(monkeypatch):
     monkeypatch.setattr(sdc, "TENANT", "lab")
     sent = []
-    devices = [{"name": "SRX08", "uuid": "u-8", "status": "connected", "device_config_state": "OUT_OF_BAND_CHANGED", "oob_drift": {"state": "out_of_band_changed"}}]
+    # the device shape a live tenant returned (2026-12-08): a generated `name`, the hostname in system_info, states in UPPER case
+    devices = [{"name": "srx17919022149111", "uuid": "u-8", "combined_state": "UP", "login_connection_state": "UP", "management_state": "MANAGED",
+                "device_sync_status": "IN_SYNC", "device_config_state": "OUT_OF_BAND_CHANGED", "oob_drift": {"state": "out_of_band_changed"},
+                "system_info": {"host_name": "SRX08", "os_version": "24.4R2.21"}}]
     versions = [{"version": 41, "created_at": "2026-12-04T15:50:00Z", "created_by": "admin"}, {"version": 40, "created_at": 1796000000000}, {"version": 39}]
     data = sdc.gather(DENY, AT, AT - 86400, {"firewalls": ["SRX08"]}, call=fake_sdc(sent, devices, versions))
     assert [tool for tool, _ in sent] == ["list_sdc_devices", "list_sdc_config_versions"] and sent[1][1] == {"tenant": "lab", "device_uuid": "u-8"}
     text = data["summary"]
-    assert "DEVICE SRX08 sdc_status=connected config_state=OUT_OF_BAND_CHANGED" in text and "out_of_band=out_of_band_changed" in text
+    assert "DEVICE SRX08 sdc_state=UP login=UP management=MANAGED sync=IN_SYNC config_state=OUT_OF_BAND_CHANGED out_of_band=out_of_band_changed" in text
     assert "CONFIG SRX08 version=41 at 2026-12-04T15:50:00Z by=admin" in text and "versions_in_window=1 (1 without a readable time)" in text
-    assert "last_hour" not in data["signals"] and data["values"] == {"srx08"}
+    assert "last_hour" not in data["signals"] and data["values"] == {"srx08", "srx17919022149111"}
+
+
+def test_sdc_versions_refused_by_the_token_are_noted_and_the_item_goes_on(monkeypatch):
+    monkeypatch.setattr(sdc, "TENANT", "lab")
+
+    def call(tool, arguments):
+        if tool == "list_sdc_config_versions":
+            raise RuntimeError("HTTP Error 403: Forbidden")
+        return {"items": [{"name": "srx1", "uuid": "u", "combined_state": "UP", "system_info": {"host_name": "SRX07"}}]}
+    data = sdc.gather(QUIET, AT, None, {}, call=call, mapping={})
+    assert data["signals"] == {"still_stale": False} and "is the token scoped for list_sdc_config_versions?" in data["summary"]
 
 
 def test_sdc_disconnected_device_keeps_a_quiet_firewall_stale_and_a_missing_one_is_said(monkeypatch):
     monkeypatch.setattr(sdc, "TENANT", "lab")
-    data = sdc.gather(QUIET, AT, None, {}, call=fake_sdc([], [{"name": "srx07", "id": "u-7", "status": "DISCONNECTED"}], []))
-    assert data["signals"] == {"still_stale": True} and "sdc_status=DISCONNECTED" in data["summary"]
+    data = sdc.gather(QUIET, AT, None, {}, call=fake_sdc([], [{"name": "srx07", "id": "u-7", "combined_state": "DOWN"}], []))
+    assert data["signals"] == {"still_stale": True} and "sdc_state=DOWN" in data["summary"]
     missing = sdc.gather(QUIET, AT, None, {}, call=fake_sdc([], [], []))
     assert "not found in SDC" in missing["summary"] and missing["signals"] == {}
 
