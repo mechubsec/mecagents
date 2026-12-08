@@ -121,9 +121,11 @@ The model still gets no tools: only code calls them.
   `{name: {collector: .., junos: .., sdc: ..}}`.
 
 The collector gatherer has run read-only against the lab's Loki (SRX08, SRX07, SRX03) for all three kinds. That live run
-found a bug that the synthetic tests missed, now fixed: Loki leaves empty hours out of a rate series. The Junos parsers
-are written against real SRX08 output. Neither the Junos nor the SDC gatherer has run end to end through its MCP server
-yet, and no judging run has used more than SSDF.
+found a bug that the synthetic tests missed, now fixed: Loki leaves empty hours out of a rate series. The Junos gatherer
+has run end to end against SRX08 (vSRX 24.4R2) through JMCP for all three kinds, using its own MCP text client: 6, 4
+and 3 commands, all parsed. Counters reset at reboot, so a policy or signature that has not fired since reads 0 or "not
+in the attack table", and neither sets `firing_now`. The SDC gatherer has not run against a live tenant, and no judging
+run has used more than SSDF.
 
 ## Configuration
 
