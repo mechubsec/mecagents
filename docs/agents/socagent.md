@@ -46,7 +46,7 @@ one cited entity seen.
 |---|---|
 | `SOCAGENT_MCP` | `ssdf-socagent` |
 | `SOCAGENT_PROFILE` | `socagent` |
-| `SOCAGENT_MODEL` | `qwen3-coder-next:latest` |
+| `SOCAGENT_MODEL` | `LABBOTS_MODEL`, else `qwen4:35b-a3b` |
 | `SOCAGENT_STATE` | `~/.local/state/labbots/socagent.json` |
 | `SOCAGENT_QUEUE` | `~/.local/state/labbots/socbot-escalations.json` |
 

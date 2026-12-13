@@ -1,4 +1,4 @@
-"""bpcheckagent collect (Sunday 22:30): a labbots *agent*. A local model (qwen3-coder-next through a Hermes profile)
+"""bpcheckagent collect (Sunday 22:30): a labbots *agent*. A local model (default Qwen4-35B-A3B, through a Hermes profile)
 runs a best-practice audit of the fixture `lab-vsrx` itself, with two skills and a read-only Junos MCP token scoped to
 that device; deterministic code then checks what it claims against the device's own config and grades it against an
 answer key it DERIVES from that same config (grading.derive_key: any/any/any permits, permits without logging, narrow
@@ -26,7 +26,7 @@ from mcp import mcp_call_tools  # noqa: E402
 DEVICE = grading.DEVICE  # the one device this agent may address; see grading.py
 JUNOS_MCP = os.environ.get("BPCHECKAGENT_MCP", "junos-bpcheckagent")  # entry in the Hermes config holding a read-only token for DEVICE only; labbots reads it, the model profile does not
 PROFILE = os.environ.get("BPCHECKAGENT_PROFILE", "bpcheckagent")  # the restricted Hermes profile the model runs as
-MODEL = os.environ.get("BPCHECKAGENT_MODEL", "qwen3-coder-next:latest")
+MODEL = os.environ.get("BPCHECKAGENT_MODEL") or os.environ.get("LABBOTS_MODEL", "qwen4:35b-a3b")
 SKILLS = "parsing-srx-configs,firewall-best-practices-audit"
 STATE = Path(os.environ.get("BPCHECKAGENT_STATE", Path.home() / ".local/state/labbots/bpcheckagent.json"))
 AGENT_TIMEOUT = 1800  # plus the preflight (<=600 s): must stay under LABBOTS_TIMEOUT in the systemd drop-in

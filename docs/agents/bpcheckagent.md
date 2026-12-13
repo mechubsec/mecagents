@@ -39,7 +39,7 @@ order or shadowing), and policies are matched by name alone.
 | `BPCHECKAGENT_DEVICE` | `lab-vsrx` |
 | `BPCHECKAGENT_MCP` | `junos-bpcheckagent` |
 | `BPCHECKAGENT_PROFILE` | `bpcheckagent` |
-| `BPCHECKAGENT_MODEL` | `qwen3-coder-next:latest` |
+| `BPCHECKAGENT_MODEL` | `LABBOTS_MODEL`, else `qwen4:35b-a3b` |
 | `BPCHECKAGENT_STATE` | `~/.local/state/labbots/bpcheckagent.json` |
 
 ## Schedule
@@ -50,4 +50,4 @@ Collect Sunday 22:30, report Monday 07:50.
 
 One real run: **9 of 12 criteria**, 75 s of agent time, 6 calls, no tool attempts. It named two of the four
 any-to-any rules and did not raise the missing logging. Its findings: 2 verified, 3 rule exists, 2 absence. One run
-says little; the model is `qwen3-coder-next` for the reason given in [pcicomplyagent](pcicomplyagent.md).
+says little; that run used the previous default model, `qwen3-coder-next` (see [pcicomplyagent](pcicomplyagent.md)).
