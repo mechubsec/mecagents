@@ -8,7 +8,7 @@ where a step says so. If you cannot run shell commands, say so and give the user
 
 1. **Detect the environment.** Report each of these, and stop if one is missing:
    - mecbots is installed at `~/mecbots`, and its version (mecagents needs 0.0.2 or later; see `docs/VERSIONING.md`).
-     If it is missing, point the user at the mecbots install guide first.
+     If it is missing, point the user at the [mecbots install guide](https://github.com/mechubsec/mecbots/blob/main/guides/agent-install.md) first.
    - `hermes --version` is 1.0.3 or later. Older versions do not offer MCP tools to a profile correctly.
    - The user's OpenAI-compatible model server answers: `curl -s $BASE_URL/models` (ask for `BASE_URL`; Ollama is
      `http://127.0.0.1:11434/v1`). Note whether the model they chose (recommended: Qwen4-35B-A3B,

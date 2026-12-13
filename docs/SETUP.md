@@ -74,9 +74,18 @@ mcp_servers:
     url: https://junos.example.net:30031/mcp
     headers:
       Authorization: Bearer ${JUNOS_PCICOMPLYAGENT_TOKEN}
+model:
+  provider: local-ollama
+  default: qwen4:35b-a3b
 providers:
   local-ollama:
     base_url: http://127.0.0.1:11434/v1   # any OpenAI-compatible server
+    default_model: qwen4:35b-a3b
+    request_timeout_seconds: 1800
+    stale_timeout_seconds: 1800
+agent:
+  reasoning_overrides:
+    qwen4:35b-a3b: none
 ```
 
 `hermes -p <profile> config set` can set the provider and model, but it stores `none` as null for `reasoning_overrides`;
