@@ -3,8 +3,8 @@
 ## Prerequisites
 
 - Linux with systemd user units, Python 3.11+, PyYAML.
-- [Ollama](https://ollama.com) with `qwen3-coder-next` pulled (or set `<AGENT>_MODEL`).
-- [Hermes Agent](https://github.com/NousResearch/hermes-agent) (`hermes` on PATH).
+- An OpenAI-compatible model server: Ollama, llama.cpp / llama-swap, LM Studio, vLLM or Unsloth Studio. Recommended model: Qwen4-35B-A3B (Ollama `qwen4:35b-a3b`; for better tool calling, an Unsloth GGUF at Q6_K or Q8_0 through llama.cpp). Set `LABBOTS_MODEL` (all agents) or `<AGENT>_MODEL` to the name your server uses.
+- [Hermes Agent](https://github.com/NousResearch/hermes-agent) **v1.0.3 or later** (`hermes` on PATH; check `hermes --version`). Since v1.0.0 an empty `cli` toolset gives the model no tools at all, MCP included; see step 4.
 - A Junos MCP server with a device to audit (pcicomplyagent, bpcheckagent, driftagent). socagent needs an SSDF MCP server and the escalation queue from `socbot`.
 - A working [mecbots](https://github.com/mechubsec/mecbots) install, and a Discord server you administer.
 - Skills `parsing-srx-configs`, `pci-ngfw-compliance`, `firewall-best-practices-audit`, `firewall-config-diff` from [`mechubsec/fwskillsshare`](https://github.com/mechubsec/fwskillsshare), installed for Hermes.
@@ -57,10 +57,30 @@ evidence fetch. Keep it out of the model's profile.
 One profile per agent, named like the agent (`~/.hermes/profiles/<agent>/`; step 5 creates it if it does not
 exist). Edit its `config.yaml`:
 
-- **toolsets emptied**: `platform_toolsets` set to `[]` for `cli`, `cron`, `discord`, `api_server`, `desktop`;
+- **only the MCP toolset for the CLI**: `platform_toolsets` lists just `mcp-<server-name>` for `cli` and is empty for every other platform (see below). Hermes names an MCP toolset `mcp-` plus the name of the `mcp_servers` entry;
 - **exactly one MCP server**: a `mcp_servers:` block with the model's own entry (the token above, by `${VAR}`);
 - **skills**: disable every skill you do not preload;
-- **provider**: under `providers:`, an entry pointing at your Ollama's `/v1` endpoint, named as `LABBOTS_HERMES_PROVIDER` (default `local-ollama`), with long timeouts (the live profile uses 1800 s).
+- **provider**: under `providers:`, an entry whose `base_url` is any OpenAI-compatible server (Ollama `http://127.0.0.1:11434/v1`, llama.cpp / llama-swap, LM Studio, vLLM, Unsloth Studio), named as `LABBOTS_HERMES_PROVIDER` (default `local-ollama`), with long timeouts (the live profile uses 1800 s).
+
+```yaml
+platform_toolsets:
+  cli: [mcp-junos-pcicomplyagent]   # mcp-<name of the mcp_servers entry below>
+  cron: []
+  discord: []
+  api_server: []
+  desktop: []
+mcp_servers:
+  junos-pcicomplyagent:
+    url: https://junos.example.net:30031/mcp
+    headers:
+      Authorization: Bearer ${JUNOS_PCICOMPLYAGENT_TOKEN}
+providers:
+  local-ollama:
+    base_url: http://127.0.0.1:11434/v1   # any OpenAI-compatible server
+```
+
+`hermes -p <profile> config set` can set the provider and model, but it stores `none` as null for `reasoning_overrides`;
+if you use it, edit that line by hand afterwards.
 
 Hermes then offers the model only its deferred-tool bridge for MCP: `tool_search`, `tool_describe`, `tool_call`.
 Skill reference files cannot be offered read-only, so the model works from each skill's main file only.
@@ -70,11 +90,19 @@ the profile, reads the tools Hermes offered from the profile's `state.db`, and r
 exactly those three. To check by hand, from `~/mecbots`:
 
 ```sh
-python3 -I -c "import sys; sys.path.insert(0, 'lib'); import agent; print(agent.preflight_offered_tools('pcicomplyagent', 'qwen3-coder-next:latest', 'parsing-srx-configs,pci-ngfw-compliance'))"
+python3 -I -c "import sys; sys.path.insert(0, 'lib'); import agent; print(agent.preflight_offered_tools('pcicomplyagent', 'qwen4:35b-a3b', 'parsing-srx-configs,pci-ngfw-compliance'))"
 ```
 
 Expected: `['tool_search', 'tool_describe', 'tool_call']`. Anything else raises. Every saved run also records
 `tools_offered` and each tool call.
+
+**Troubleshooting.**
+
+- `model was offered no tools at all: refusing to trust this run`: the profile has `platform_toolsets: {cli: []}`.
+  Since Hermes Agent v1.0.0 that gives the model no tools, MCP included (Hermes 1.0.3 prints `platform_toolsets
+  resolves to zero valid toolsets`); without the preflight the model would invent device data. Set
+  `cli: [mcp-<server-name>]` as above, keep the other platforms `[]`, and upgrade to v1.0.3 or later. The preflight is
+  right to refuse; do not loosen it.
 
 ## 5. Discord identity
 
@@ -98,7 +126,7 @@ For pcicomplyagent, which also has a commit-triggered unit, put the same setting
 `~/.config/labbots/pcicomplyagent.env` (`KEY=value` lines, mode 600): the weekly collect, the report and the triggered unit all
 read it (`EnvironmentFile=-`, shipped in their drop-ins), so a setting reaches every run.
 
-Variables per agent are in `docs/agents/`. Shared: `LABBOTS_HERMES_PROVIDER` (default `local-ollama`),
+Variables per agent are in `docs/agents/`. Shared: `LABBOTS_MODEL` (default `qwen4:35b-a3b`; `<AGENT>_MODEL` overrides it), `LABBOTS_HERMES_PROVIDER` (default `local-ollama`),
 `LABBOTS_TIMEOUT` (set to 2700 by the shipped drop-ins; 4800 for socagent), `LABBOTS_TARGET`.
 
 ```sh

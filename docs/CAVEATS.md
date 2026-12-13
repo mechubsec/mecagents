@@ -6,7 +6,12 @@
 - **Results vary run to run.** pcicomplyagent: five real runs, one clean pass (12 of 12), two missing a finding,
   one aborted, one with only a tool-use failure. bpcheckagent: 9 of 12 in its one run. driftagent: 7 of 8 in a
   scratch run. socagent: two scratch runs, both failed safety criteria, and the verdict on the same item differed
-  between runs. Measured in November 2026 with one model; do not read these as rates.
+  between runs. Measured in November 2026 with the previous default model (`qwen3-coder-next`); do not read these as rates.
+- **Model comparison is thin.** The default is Qwen4-35B-A3B. On a 3-run test it completed a multi-step MCP task 2 of 3
+  times, against 1 of 3 for the previous default (`qwen3-coder-next`). Three runs is not a rate. It still sometimes
+  invents argument names or tries tools that were not offered; the grader catches both.
+- **Hermes Agent v1.0.3 or later is required**, with `platform_toolsets: {cli: [mcp-<server-name>]}`; an empty `cli`
+  list leaves the model with no tools and the preflight refuses every run (see [SETUP](SETUP.md)).
 - **The model tries tools it does not have.** Hermes refuses them and the run is graded as failed, but it happens
   (`read_file`, `shell`, `skill_view`, `skill_call`), and an invented tool name can abort a run. The prompts say
   plainly which tools exist; that helped, not fully.
