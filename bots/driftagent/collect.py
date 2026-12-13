@@ -24,7 +24,7 @@ from mcp import mcp_call_tools  # noqa: E402
 DEVICE = grading.DEVICE  # the one device this agent may address; see grading.py
 JUNOS_MCP = os.environ.get("DRIFTAGENT_MCP", "junos-driftagent")  # entry in the Hermes config holding a read-only token for DEVICE only; labbots reads it, the model profile does not
 PROFILE = os.environ.get("DRIFTAGENT_PROFILE", "driftagent")  # the restricted Hermes profile the model runs as
-MODEL = os.environ.get("DRIFTAGENT_MODEL", "qwen3-coder-next:latest")
+MODEL = os.environ.get("DRIFTAGENT_MODEL") or os.environ.get("LABBOTS_MODEL", "qwen4:35b-a3b")
 SKILLS = "parsing-srx-configs,firewall-config-diff"
 STATE = Path(os.environ.get("DRIFTAGENT_STATE", Path.home() / ".local/state/labbots/driftagent.json"))
 GOLDEN = Path(os.environ.get("DRIFTAGENT_GOLDEN", Path.home() / ".config/labbots/driftagent/golden.set"))

@@ -99,7 +99,7 @@ config; a separate small file keeps the `set security policies` lines for the ne
 | `PCICOMPLYAGENT_TRIGGER` | unset; `commit` marks a commit-triggered run (set by the triggered unit) |
 | `PCICOMPLYAGENT_MCP` | `junos-pcicomplyagent` |
 | `PCICOMPLYAGENT_PROFILE` | `pcicomplyagent` |
-| `PCICOMPLYAGENT_MODEL` | `qwen3-coder-next:latest` |
+| `PCICOMPLYAGENT_MODEL` | `LABBOTS_MODEL`, else `qwen4:35b-a3b` |
 | `PCICOMPLYAGENT_STATE` | `~/.local/state/labbots/pcicomplyagent.json` |
 | `TRIGGER_NOTE_FILE` | `~/.local/state/labbots/pcicomplyagent-trigger.json` (the receiver's note) |
 
@@ -112,8 +112,9 @@ Collect Sunday 22:00 (`labbot-pcicomplyagent-collect.timer`), report Monday 07:4
 
 ## Measured (November 2026)
 
-The model is `qwen3-coder-next` because a three-run bake-off in October 2026 found it the only local
-model/client pairing that passed at all: 2 of 3 runs, about 18 minutes each; the others failed every run.
+The default model is now `qwen4:35b-a3b`. The runs below were measured with the previous default,
+`qwen3-coder-next`, chosen after a three-run bake-off in October 2026 (2 of 3 runs passed, about 18 minutes each;
+the others failed every run). See [CAVEATS](../CAVEATS.md) for the Qwen4 comparison.
 
 Five real runs against the fixture, from the saved run records:
 
