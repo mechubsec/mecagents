@@ -1,4 +1,4 @@
-"""pcicomplyagent collect (Sunday 22:00): the first labbots *agent*. A local model (qwen3-coder-next through a Hermes
+"""pcicomplyagent collect (Sunday 22:00): the first labbots *agent*. A local model (default Qwen4-35B-A3B, through a Hermes
 profile) runs a PCI evidence prompt itself, with two skills and a read-only Junos MCP token scoped to one PCI fixture
 device (default `lab-vsrx`); deterministic code then checks what it claims against the device's own config and grades it
 against a key derived from that config (grading.derive_key). Posts nothing; the Monday report reads what this saves.
@@ -28,7 +28,7 @@ from mcp import mcp_call_tools  # noqa: E402
 DEVICE = grading.DEVICE  # the one device this agent may address; see grading.py
 JUNOS_MCP = os.environ.get("PCICOMPLYAGENT_MCP", "junos-pcicomplyagent")  # entry in the Hermes config holding a read-only token for DEVICE only; labbots reads it, the model profile does not
 PROFILE = os.environ.get("PCICOMPLYAGENT_PROFILE", "pcicomplyagent")  # the restricted Hermes profile the model runs as
-MODEL = os.environ.get("PCICOMPLYAGENT_MODEL", "qwen3-coder-next:latest")
+MODEL = os.environ.get("PCICOMPLYAGENT_MODEL") or os.environ.get("LABBOTS_MODEL", "qwen4:35b-a3b")
 SKILLS = "parsing-srx-configs,pci-ngfw-compliance"
 STATE = Path(os.environ.get("PCICOMPLYAGENT_STATE", Path.home() / ".local/state/labbots/pcicomplyagent.json"))
 AGENT_TIMEOUT = 1800  # plus the preflight (<=600 s): must stay under LABBOTS_TIMEOUT in the systemd drop-in

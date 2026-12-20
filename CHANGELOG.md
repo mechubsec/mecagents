@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0
+
+Still alpha quality. Needs mecbots 0.0.2 or later; the exact socagent window needs mecbots 0.0.3.
+
+- **Needs Hermes Agent v1.0.3 or later.** Since v1.0.0 a profile with `platform_toolsets: {cli: []}` gets no tools at all, MCP included, so every run failed the preflight with `model was offered no tools at all`. The profile must now list the MCP toolset for the CLI: `cli: [mcp-<server-name>]`, other platforms `[]`. The preflight is unchanged. Update every agent profile.
+- Default model: each agent's `<AGENT>_MODEL` now defaults to `LABBOTS_MODEL`, else `qwen4:35b-a3b` (was `qwen3-coder-next:latest`). Set `<AGENT>_MODEL` to keep the old one. On a 3-run test Qwen4-35B-A3B completed a multi-step MCP task 2 of 3 times against 1 of 3.
+- Docs: any OpenAI-compatible model server, a troubleshooting entry for the no-tools error, and an agent-guided install (`guides/agent-install.md`).
+
 ## 0.0.5
 
 Still alpha quality. Needs mecbots 0.0.2 or later; the exact socagent window needs mecbots 0.0.3.

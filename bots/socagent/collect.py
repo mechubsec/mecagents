@@ -25,7 +25,7 @@ from mcp import mcp_call_tools  # noqa: E402
 
 SSDF_MCP = os.environ.get("SOCAGENT_MCP", "ssdf-socagent")  # entry in the Hermes config holding a read-only token for one SSDF principal; labbots reads it, the model profile does not
 PROFILE = os.environ.get("SOCAGENT_PROFILE", "socagent")  # the restricted Hermes profile the model runs as
-MODEL = os.environ.get("SOCAGENT_MODEL", "qwen3-coder-next:latest")
+MODEL = os.environ.get("SOCAGENT_MODEL") or os.environ.get("LABBOTS_MODEL", "qwen4:35b-a3b")
 SKILLS = ""  # no skills: there is no SOC skill
 STATE = Path(os.environ.get("SOCAGENT_STATE", Path.home() / ".local/state/labbots/socagent.json"))
 QUEUE = Path(os.environ.get("SOCAGENT_QUEUE", Path.home() / ".local/state/labbots/socbot-escalations.json"))
