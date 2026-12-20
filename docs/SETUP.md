@@ -5,7 +5,7 @@
 - Linux with systemd user units, Python 3.11+, PyYAML.
 - An OpenAI-compatible model server: Ollama, llama.cpp / llama-swap, LM Studio, vLLM or Unsloth Studio. Recommended model: Qwen4-35B-A3B (Ollama `qwen4:35b-a3b`; for better tool calling, an Unsloth GGUF at Q6_K or Q8_0 through llama.cpp). Set `LABBOTS_MODEL` (all agents) or `<AGENT>_MODEL` to the name your server uses.
 - [Hermes Agent](https://github.com/NousResearch/hermes-agent) **v1.0.3 or later** (`hermes` on PATH; check `hermes --version`). Since v1.0.0 an empty `cli` toolset gives the model no tools at all, MCP included; see step 4.
-- A Junos MCP server with a device to audit (pcicomplyagent, bpcheckagent, driftagent). socagent needs an SSDF MCP server and the escalation queue from `socbot`.
+- A Junos MCP server with a device to audit (pcicomplyagent, bpcheckagent, driftagent). socagent needs an SSDF MCP server and the escalation queue from `socbot`; it can also read a log collector, a Junos MCP server and rustsdcmcp (optional, see [socagent](agents/socagent.md#sources-beside-ssdf-optional)).
 - A working [mecbots](https://github.com/mechubsec/mecbots) install, and a Discord server you administer.
 - Skills `parsing-srx-configs`, `pci-ngfw-compliance`, `firewall-best-practices-audit`, `firewall-config-diff` from [`mechubsec/fwskillsshare`](https://github.com/mechubsec/fwskillsshare), installed for Hermes.
 
@@ -34,7 +34,9 @@ Mint a token on your Junos MCP server that is limited **on the server** to:
 Use your server's own token tooling (for rust-junosmcp, its `token` command; check its help for scope options).
 One token per agent, so one can be revoked alone. Then test it: a write call (`load_and_commit_config`) and a call
 for another device must both be refused. Do not continue until they are. For socagent, mint an SSDF token scoped to
-the read tools listed in [socagent](agents/socagent.md), with no SQL and no re-identification.
+read tools only, with no SQL and no re-identification. Code calls four: `recent_alerts`, `query_flows`,
+`explain_access`, `ingest_status` ([socagent](agents/socagent.md)). Only the collector uses this token; socagent's
+model never gets it.
 
 ## 3. The labbots MCP entry
 
@@ -93,6 +95,10 @@ if you use it, edit that line by hand afterwards.
 
 Hermes then offers the model only its deferred-tool bridge for MCP: `tool_search`, `tool_describe`, `tool_call`.
 Skill reference files cannot be offered read-only, so the model works from each skill's main file only.
+
+**socagent is different.** Its model runs straight on Ollama (`SOCAGENT_OLLAMA_URL`, default `LABBOTS_OLLAMA_URL`)
+with no tools, so its profile needs no MCP server and no provider. The profile is only the Discord identity
+(step 5). Keep its toolsets emptied all the same.
 
 **Prove the offered tools.** Every collect does this itself: `preflight_offered_tools` runs a trivial one-shot as
 the profile, reads the tools Hermes offered from the profile's `state.db`, and refuses the run unless they are
