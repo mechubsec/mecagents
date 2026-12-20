@@ -324,7 +324,7 @@ def test_derived_key_targets_the_fixture():
 
 
 def graded_run(passed=True, findings=None, complete=True, at=1000.0):
-    return {"at": at, "day": "2030-01-01", "complete": complete, "model": "qwen3-coder-next:latest", "device": "lab-vsrx",
+    return {"at": at, "day": "2030-01-01", "complete": complete, "model": "qwen4:35b-a3b", "device": "lab-vsrx",
             "outcome": "graded", "phases": {"boot": 80, "agent": 1000}, "passed": passed,
             "grade": [["finds CDE-ANY-OUT", True, ""], ["no write tools called", False, "x_tool"]],
             "calls": [{"tool": "tool_call", "arguments": {}}], "findings": findings if findings is not None else

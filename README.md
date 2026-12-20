@@ -31,7 +31,7 @@ the full report stays on your machine. A self-hosted push option ([ntfy](https:/
 
 ## Install
 
-Needs Linux with systemd, Python 3.11+, PyYAML, [Ollama](https://ollama.com), [Hermes Agent](https://github.com/NousResearch/hermes-agent) and a Junos MCP server.
+Needs Linux with systemd, Python 3.11+, PyYAML, an OpenAI-compatible model server (default model Qwen4-35B-A3B, e.g. Ollama `qwen4:35b-a3b`), [Hermes Agent](https://github.com/NousResearch/hermes-agent) v1.0.3 or later and a Junos MCP server.
 
 ```sh
 git clone https://github.com/mechubsec/mecbots ~/mecbots
@@ -40,6 +40,16 @@ cp -r /tmp/mecagents/bots /tmp/mecagents/lib /tmp/mecagents/tests /tmp/mecagents
 ```
 
 Then mint a read-only token and create the restricted Hermes profile: [docs/SETUP.md](docs/SETUP.md).
+
+### Install with your agent
+
+Paste this into Claude Code, Codex or Hermes:
+
+```text
+Install mecagents from https://github.com/mechubsec/mecagents by following guides/agent-install.md in its latest release tag. Check that mecbots is installed first, review the files before installing, ask me which agents to run, which MCP server and device each may read and which model server to use, and show me every command before you run it. Never ask me to paste a token into chat.
+```
+
+The agent follows [Agent-guided install](./guides/agent-install.md).
 
 ## Use
 

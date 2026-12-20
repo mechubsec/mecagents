@@ -143,7 +143,7 @@ reads those fields. The config versions were refused (HTTP 403): the lab's read 
 | `SOCAGENT_SDC_MCP` / `SOCAGENT_SDC_TENANT` | `sdc-socagent` / none (required for `sdc`) |
 | `SOCAGENT_FIREWALL_MAP` | none |
 | `SOCAGENT_MCP` | `ssdf-socagent` (the collector's own SSDF entry; the model never gets it) |
-| `SOCAGENT_MODEL` | `qwen3-coder-next:latest` |
+| `SOCAGENT_MODEL` | `LABBOTS_MODEL`, else `qwen4:35b-a3b` |
 | `SOCAGENT_OLLAMA_URL` | `LABBOTS_OLLAMA_URL`, else `http://127.0.0.1:11434` |
 | `SOCAGENT_NUM_CTX` | `8192` |
 | `SOCAGENT_STATE` | `~/.local/state/labbots/socagent.json` |

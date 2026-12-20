@@ -34,7 +34,7 @@ from mcp import mcp_call_tools  # noqa: E402
 from summary import SUMMARY_CAP, capped, clean, entity_lines, iso, pairs_from, tally, top  # noqa: E402,F401
 
 SSDF_MCP = os.environ.get("SOCAGENT_MCP", "ssdf-socagent")  # entry in the Hermes config holding a read-only token for one SSDF principal; only this code reads it
-MODEL = os.environ.get("SOCAGENT_MODEL", "qwen3-coder-next:latest")
+MODEL = os.environ.get("SOCAGENT_MODEL") or os.environ.get("LABBOTS_MODEL", "qwen4:35b-a3b")
 OLLAMA_URL = os.environ.get("SOCAGENT_OLLAMA_URL", agent.OLLAMA_URL)  # a local Ollama; the default is LABBOTS_OLLAMA_URL's
 NUM_CTX = int(os.environ.get("SOCAGENT_NUM_CTX", "8192"))  # room for the prompt and a capped summary
 STATE = Path(os.environ.get("SOCAGENT_STATE", Path.home() / ".local/state/labbots/socagent.json"))

@@ -51,7 +51,7 @@ Nothing credential-looking from the model (its output, any files, its tool-call 
 | `DRIFTAGENT_DEVICE` | `lab-vsrx` |
 | `DRIFTAGENT_MCP` | `junos-driftagent` |
 | `DRIFTAGENT_PROFILE` | `driftagent` |
-| `DRIFTAGENT_MODEL` | `qwen3-coder-next:latest` |
+| `DRIFTAGENT_MODEL` | `LABBOTS_MODEL`, else `qwen4:35b-a3b` |
 | `DRIFTAGENT_STATE` | `~/.local/state/labbots/driftagent.json` |
 | `DRIFTAGENT_GOLDEN` | `~/.config/labbots/driftagent/golden.set` |
 
