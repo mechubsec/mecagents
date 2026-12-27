@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 84" role="img" aria-label="mecagents">
-  <text x="270" y="62" text-anchor="middle" fill="#F8F9FA"
+  <text x="270" y="62" text-anchor="middle" fill="#f6f3eb"
         font-family="Geist, Inter, system-ui, sans-serif" font-size="58"
-        font-weight="700" letter-spacing="-2">mec<tspan fill="#C4B5FD">agent</tspan>s</text>
+        font-weight="700" letter-spacing="-2">mec<tspan fill="#79adff">agents</tspan></text>
 </svg>
