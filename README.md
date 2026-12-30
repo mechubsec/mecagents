@@ -39,7 +39,7 @@ Paste this into your AI coding agent:
 
 ```text
 Install mecagents from https://github.com/mechubsec/mecagents by following
-guides/agent-install.md on its default branch. It needs Linux with systemd,
+guides/agent-install.md in its latest release tag. It needs Linux with systemd,
 Python 3.11+, a working mecbots install in ~/mecbots, Hermes Agent v1.0.3 or
 newer, an OpenAI-compatible model server, a Junos MCP server and the
 fwskillsshare skills; ask before installing anything.
