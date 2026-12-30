@@ -22,6 +22,9 @@ where a step says so. If you cannot run shell commands, say so and give the user
    `git clone --branch <tag> --depth 1 https://github.com/mechubsec/mecagents.git`.
    Do not pipe anything from curl into a shell.
 
+   If that tag has no `guides/agent-install.md`, it is older than this guide. Tell the user, and only with their
+   approval clone the default branch instead.
+
 3. **Review before installing, and report what you find.**
    - Read `lib/agent.py` and explain the preflight: it refuses a run unless the model was offered exactly
      `tool_search`, `tool_describe` and `tool_call`. Do not loosen it.
