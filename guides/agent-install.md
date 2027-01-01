@@ -13,8 +13,8 @@ where a step says so. If you cannot run shell commands, say so and give the user
    - The user's OpenAI-compatible model server answers: `curl -s $BASE_URL/models` (ask for `BASE_URL`; Ollama is
      `http://127.0.0.1:11434/v1`). Note whether the model they chose (recommended: Qwen4-35B-A3B,
      `qwen4:35b-a3b` on Ollama) is listed.
-   - The fwskillsshare skills the agents use (`parsing-srx-configs`, `pci-ngfw-compliance`,
-     `firewall-best-practices-audit`, `firewall-config-diff`) are installed for Hermes.
+   - The fwskillsshare skills the agents use (`parsing-srx-configs`, `ngfw-compliance`,
+     `firewall-best-practices-audit`, `firewall-config-diff`) are installed for Hermes, from v1.17.0 or later.
 
 2. **Get the latest release.** Find the newest `vX.Y.Z` tag with
    `git ls-remote --tags https://github.com/mechubsec/mecagents.git`, then clone only that tag, never `main`, into

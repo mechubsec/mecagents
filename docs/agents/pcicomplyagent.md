@@ -6,7 +6,8 @@ same config. Nothing is ever reported as "PCI compliant".
 
 ## Uses
 
-- Skills (from [`mechubsec/fwskillsshare`](https://github.com/mechubsec/fwskillsshare)): `parsing-srx-configs`, `pci-ngfw-compliance`.
+- Skills (from [`mechubsec/fwskillsshare`](https://github.com/mechubsec/fwskillsshare)): `parsing-srx-configs`, `ngfw-compliance` (fwskillsshare v1.17.0 or later). The model cannot open
+  reference files, so code adds the skill's `references/pci-dss/framework-guide.md` and `control-mapping.md` to the prompt.
 - Junos MCP read tools only, through Hermes' tool bridge: `get_router_list`, `get_device_list`, `gather_device_facts`, `get_junos_config`, `junos_config_diff`.
 - The model ends its answer with one fenced `json` block: `{"findings": [{rule, control, severity, summary, evidence}]}`.
 

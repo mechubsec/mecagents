@@ -73,6 +73,54 @@ def test_run_hermes_parses_session_and_timeout():
     assert agent.run_hermes("p", "m", "s", "prompt", 10, runner=lambda *a, **k: Timed())["status"] == "timeout"
 
 
+def listing(*names):
+    """A runner that answers `hermes skills list` the way Hermes prints it, with `names` enabled."""
+    class Done:
+        returncode, stderr = 0, ""
+        stdout = "┃ Name ┃ Category ┃\n" + "".join(f"│ {name}   │ devops │ local │ local │ enabled │\n" for name in names) + "1 local — 1 enabled shown\n"
+    return lambda *a, **k: Done()
+
+
+def test_a_skill_hermes_would_skip_stops_the_run():
+    agent.assert_skills_enabled("p", "parsing,ngfw-compliance", listing("ngfw-compliance", "other", "parsing"))
+    for enabled in (["parsing"], ["parsing", "pci-ngfw-compliance"], []):  # gone, only a longer name, nothing listed
+        with pytest.raises(RuntimeError, match="profile p: .*ngfw-compliance"):
+            agent.assert_skills_enabled("p", "parsing,ngfw-compliance", listing(*enabled))
+
+
+def test_preflight_checks_the_skills_before_any_model_call():
+    commands = []
+
+    def runner(command, cwd, **kwargs):
+        assert Path(cwd) != Path.cwd()  # project skills of the current directory are not there in the real run
+        commands.append(command)
+        return listing("parsing")(command)
+
+    with pytest.raises(RuntimeError, match="not installed or not enabled"):
+        agent.preflight_offered_tools("p", "m", "parsing,gone", runner)
+    assert len(commands) == 1 and "chat" not in commands[0]
+
+
+def test_skill_reference_reads_the_profile_first_then_create_and_external_dirs(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    home = tmp_path / ".hermes/profiles/p"
+    shared = tmp_path / "shared/devops/s/references/a.md"
+    shared.parent.mkdir(parents=True)
+    shared.write_text("shared")
+    home.mkdir(parents=True)
+    for config, found in (("", False), ("skills: {external_dirs: ~/shared}", True), ("skills: {external_dirs: [../../../shared]}", True), ("skills: {create_dir: ~/shared}", True)):
+        (home / "config.yaml").write_text(config)
+        if found:
+            assert agent.skill_reference("p", "s/references/a.md") == "shared"
+        else:
+            with pytest.raises(FileNotFoundError, match="profile p"):
+                agent.skill_reference("p", "s/references/a.md")
+    own = home / "skills/s/references/a.md"
+    own.parent.mkdir(parents=True)
+    own.write_text("own")
+    assert agent.skill_reference("p", "s/references/a.md") == "own"
+
+
 # --- shared findings-block parser and grading (moved here from pcicomplyagent, reused by bpcheckagent and driftagent) ---
 
 KEYS, CAPS = ("name", "level", "note"), {"name": 5, "level": 10, "note": 10}

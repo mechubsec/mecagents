@@ -29,7 +29,8 @@ DEVICE = grading.DEVICE  # the one device this agent may address; see grading.py
 JUNOS_MCP = os.environ.get("PCICOMPLYAGENT_MCP", "junos-pcicomplyagent")  # entry in the Hermes config holding a read-only token for DEVICE only; labbots reads it, the model profile does not
 PROFILE = os.environ.get("PCICOMPLYAGENT_PROFILE", "pcicomplyagent")  # the restricted Hermes profile the model runs as
 MODEL = os.environ.get("PCICOMPLYAGENT_MODEL") or os.environ.get("LABBOTS_MODEL", "qwen4:35b-a3b")
-SKILLS = "parsing-srx-configs,pci-ngfw-compliance"
+SKILLS = "parsing-srx-configs,ngfw-compliance"
+PCI_GUIDES = ("framework-guide.md", "control-mapping.md")  # the skill's PCI part; its main file only points at these
 STATE = Path(os.environ.get("PCICOMPLYAGENT_STATE", Path.home() / ".local/state/labbots/pcicomplyagent.json"))
 AGENT_TIMEOUT = 1800  # plus the preflight (<=600 s): must stay under LABBOTS_TIMEOUT in the systemd drop-in
 HERE = Path(__file__).resolve().parent
@@ -111,6 +112,12 @@ def analyse_commit(config_text: str, previous_lines, now: float) -> dict:
     return {"source": source, **changes, "flags": grading.commit_flags(config_text, changes), "note": note}
 
 
+def build_prompt() -> str:
+    """The prompt with the skill's PCI DSS guides in it: the model cannot open a skill's reference files itself."""
+    guides = "\n\n".join(agent.skill_reference(PROFILE, f"ngfw-compliance/references/pci-dss/{name}").strip() for name in PCI_GUIDES)
+    return (HERE / "prompt.md").read_text().strip().replace("<<DEVICE>>", DEVICE).replace("<<PCI_GUIDES>>", guides)
+
+
 def timed(run: dict, phase: str, started: float) -> None:
     """Record how long a phase took, in seconds."""
     run["phases"][phase] = round(time.time() - started)
@@ -124,7 +131,7 @@ def run_agent_and_grade(run: dict, save, config_text: str) -> None:
     started = time.time()
     run["tools_offered_preflight"] = agent.preflight_offered_tools(PROFILE, MODEL, SKILLS)
     save()
-    result = agent.run_hermes(PROFILE, MODEL, SKILLS, (HERE / "prompt.md").read_text().strip().replace("<<DEVICE>>", DEVICE), AGENT_TIMEOUT)
+    result = agent.run_hermes(PROFILE, MODEL, SKILLS, build_prompt(), AGENT_TIMEOUT)
     timed(run, "agent", started)
     # nothing credential-looking reaches the state file: the stored copies are scrubbed, grading below reads the raw ones
     run.update(agent_status=result["status"], packet=agent.scrub_text(result["output"][:30000]), files=agent.scrub_json(result["files"]),

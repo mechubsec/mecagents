@@ -667,6 +667,7 @@ def test_non_critical_is_not_a_heuristic_critical_rating():
 def run_collect_grade(monkeypatch, packet, files=None, calls=GOOD_CALLS):
     """collect.run_agent_and_grade end to end with the model stubbed: (run, every saved copy of the state)."""
     monkeypatch.setattr(collect.agent, "preflight_offered_tools", lambda *a: list(BRIDGE))
+    monkeypatch.setattr(collect.agent, "skill_reference", lambda profile, relative: relative)
     monkeypatch.setattr(collect.agent, "run_hermes", lambda *a: {"status": "ok", "output": packet, "files": files or {}, "session_id": "s1", "seconds": 1})
     monkeypatch.setattr(collect.agent, "session_facts", lambda *a: {"tools_offered": list(BRIDGE), "calls": calls})
     run, saved = {"phases": {}}, []
@@ -694,3 +695,13 @@ def test_nothing_credential_looking_is_saved_to_the_state_file(monkeypatch):
     run, saved = run_collect_grade(monkeypatch, packet, files={"notes.txt": secret}, calls=calls)
     assert saved and not any("hunter2" in text for text in saved) and "hunter2" not in json.dumps(run)
     assert agent.WITHHELD in run["packet"] and run["grade"]  # graded from the real text, stored scrubbed
+
+
+def test_prompt_carries_the_skills_pci_guides_and_ends_with_the_output_contract(monkeypatch):
+    monkeypatch.setattr(collect.agent, "skill_reference", lambda profile, relative: f"[{profile}:{relative}]")
+    prompt = collect.build_prompt()
+    for name in ("framework-guide.md", "control-mapping.md"):
+        assert f"[pcicomplyagent:ngfw-compliance/references/pci-dss/{name}]" in prompt
+    assert "<<" not in prompt and collect.DEVICE in prompt
+    assert prompt.index("control-mapping.md]") < prompt.index("OUTPUT CONTRACT")
+    assert "ngfw-compliance" in collect.SKILLS.split(",")
