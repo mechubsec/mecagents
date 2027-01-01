@@ -130,6 +130,12 @@ kinds. That run showed SDC's device `name` can be a generated id, with the firew
 reads those fields. The config versions were refused (HTTP 403): the lab's read token is not scoped for
 `list_sdc_config_versions`, so that part has not been seen live. No judging run has used more than SSDF.
 
+On v0.2.0 the gatherers were also run read-only against the lab's SSDF, with no model. `explain_access` accepted
+`client`, `server` and an optional `since_hours`, and rejected other argument names. For an address SSDF does not know it
+answers `error: not_found`, which the summary reports as "not available". All three item kinds gathered. A burst of
+calls, each in its own MCP session, drew HTTP 429 from the server; with 8 seconds between calls it did not. The judge
+has not been run against these.
+
 ## Configuration
 
 | Variable | Default |
