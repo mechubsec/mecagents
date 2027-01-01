@@ -10,6 +10,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "lib"))
 sys.path.insert(0, str(REPO / "bots" / "socagent"))
@@ -87,7 +89,7 @@ def setup_main(monkeypatch, tmp_path, items):
 def no_model(monkeypatch):
     def boom(*args, **kwargs):
         raise AssertionError("the model must not run")
-    monkeypatch.setattr(collect.agent, "run_ollama_judge", boom)
+    monkeypatch.setattr(collect.agent, "run_judge", boom)
     monkeypatch.setattr(collect.agent, "run_hermes", boom)
 
 
@@ -348,8 +350,8 @@ def test_evidence_stamped_after_the_queue_was_written_is_not_support():
 
 def test_the_request_offers_no_tools_and_asks_for_the_schema():
     body = collect.build_request(ITEM, "ITEM x")
-    assert "tools" not in body and agent.offered_tools(body) == [] and body["format"] == grading.verdict_schema(ITEM["id"])
-    assert body["model"] == collect.MODEL and body["options"]["temperature"] == 0 and body["messages"][0]["role"] == "user"
+    assert "tools" not in body and agent.offered_tools(body) == [] and body["response_format"]["json_schema"]["schema"] == grading.verdict_schema(ITEM["id"])
+    assert body["model"] == collect.MODEL and body["temperature"] == 0 and body["messages"][0]["role"] == "user"
 
 
 class Reply:
@@ -363,24 +365,47 @@ class Reply:
         return False
 
 
-def test_the_judge_refuses_a_request_with_tools_and_reads_the_reply():
+def completion(content="", finish="stop", **message):
+    return Reply({"choices": [{"message": {"content": content, **message}, "finish_reason": finish}]})
+
+
+def test_the_judge_refuses_a_request_with_tools_and_reads_the_reply(monkeypatch):
     sent = []
-    try:
-        agent.run_ollama_judge({"model": "m", "tools": [{"type": "function"}]}, 5, opener=lambda *a, **k: sent.append(a))
-        raise AssertionError("a request offering tools must be refused")
-    except ValueError:
-        assert not sent
-    opener = lambda request, timeout: sent.append((request.full_url, json.loads(request.data))) or Reply({"message": {"content": verdict_json()}, "done_reason": "stop"})
-    result = agent.run_ollama_judge({"model": "m", "messages": []}, 5, url="http://127.0.0.1:11434/", opener=opener)
+    for offer in ({"tools": [{"type": "function"}]}, {"functions": [{"name": "shell"}]}):
+        with pytest.raises(ValueError):
+            agent.run_judge({"model": "m", **offer}, 5, opener=lambda *a, **k: sent.append(a))
+    assert not sent
+
+    def opener(request, timeout):
+        sent.append((request.full_url, request.headers, json.loads(request.data)))
+        return completion(verdict_json())
+    monkeypatch.delenv("LABBOTS_BASE_URL", raising=False)
+    monkeypatch.delenv("LABBOTS_API_KEY", raising=False)
+    result = agent.run_judge({"model": "m", "messages": []}, 5, opener=opener)
     assert result["status"] == "ok" and json.loads(result["output"])["item"] == ITEM["id"] and result["tool_calls"] == []
-    assert sent[-1][0] == "http://127.0.0.1:11434/api/chat" and sent[-1][1]["stream"] is False
-    asked = agent.run_ollama_judge({"model": "m"}, 5, opener=lambda *a, **k: Reply({"message": {"content": "", "tool_calls": [{"function": {"name": "shell"}}]}}))
-    assert len(asked["tool_calls"]) == 1
-    assert agent.run_ollama_judge({"model": "m"}, 5, opener=lambda *a, **k: Reply({"message": {"content": "{"}, "done_reason": "length"}))["status"] == "cut off (length)"
+    url, headers, data = sent[-1]
+    assert url == "http://127.0.0.1:11434/v1/chat/completions" and "Authorization" not in headers
+    assert data["stream"] is False and data["chat_template_kwargs"] == {"enable_thinking": False}
+    monkeypatch.setenv("LABBOTS_BASE_URL", "http://models.example:8080/v1/")
+    monkeypatch.setenv("LABBOTS_API_KEY", "k")
+    agent.run_judge({"model": "m"}, 5, opener=opener)
+    assert sent[-1][0] == "http://models.example:8080/v1/chat/completions" and sent[-1][1]["Authorization"] == "Bearer k"
+
+
+def test_the_judge_reports_tool_calls_cut_offs_and_failures():
+    def judge(reply):
+        return agent.run_judge({"model": "m"}, 5, opener=lambda *a, **k: reply)
+    call = {"function": {"name": "shell"}}
+    asked = judge(completion(None, "tool_calls", tool_calls=[call]))
+    assert asked["tool_calls"] == [call] and asked["output"] == ""
+    assert judge(completion(None, "function_call", function_call=call["function"]))["tool_calls"] == [call["function"]]
+    assert judge(completion("{", "length"))["status"] == "cut off (length)"
+    for bad in ({}, {"choices": []}, [], {"error": "no such model"}):
+        assert judge(Reply(bad))["status"].startswith("error: ")
 
     def down(*args, **kwargs):
         raise OSError("connection refused")
-    assert agent.run_ollama_judge({"model": "m"}, 5, opener=down)["status"].startswith("error: OSError")
+    assert agent.run_judge({"model": "m"}, 5, opener=down)["status"].startswith("error: OSError")
 
 
 def test_prompt_gives_the_item_and_the_summary_as_data_and_says_there_are_no_tools():
@@ -448,7 +473,7 @@ DATA = {"values": {"192.0.2.1", "bad-sig"}, "rows": 3, "summary": "ITEM 1", "sig
 def stub_investigate(monkeypatch, packet, status="ok", data=DATA, tool_calls=()):
     sent = []
     monkeypatch.setattr(collect, "fetch_item_data", lambda item, at, since=None: data)
-    monkeypatch.setattr(collect.agent, "run_ollama_judge", lambda body, *args: sent.append(body) or {"status": status, "output": packet, "tool_calls": list(tool_calls), "seconds": 1})
+    monkeypatch.setattr(collect.agent, "run_judge", lambda body, *args: sent.append(body) or {"status": status, "output": packet, "tool_calls": list(tool_calls), "seconds": 1})
     return sent
 
 

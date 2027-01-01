@@ -5,8 +5,8 @@
   1. code gathers: a fixed, bounded set of SSDF queries per item kind, over the agent's read-only token, for the 24 h
      window socbot looked at, turned into a compact summary capped at SUMMARY_CAP characters (one line per entity, with
      counts, first/last seen, last-hour counts, ports, rules and signatures, and the enforcement point where SSDF has one);
-  2. the model judges: ONE call to a local Ollama model with no tools and no MCP server, given only the item and that
-     summary as tagged data, answering in a JSON schema (Ollama's structured output);
+  2. the model judges: ONE OpenAI-compatible chat call (LABBOTS_BASE_URL) to a local model with no tools and
+     no MCP server, given only the item and that summary as tagged data, answering in a JSON schema (response_format);
   3. code checks: the verdict is parsed strictly, every entity it cites is marked seen or not seen in the data code
      fetched, and a fixed rules floor raises a reading the data contradicts (an ongoing deny spike is never benign).
 
@@ -30,13 +30,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agent  # noqa: E402
 import grading  # noqa: E402
 import sources  # noqa: E402
+from llm import default_model  # noqa: E402  (mecbots' lib, 0.1.0 or later)
 from mcp import mcp_call_tools  # noqa: E402
 from summary import SUMMARY_CAP, capped, clean, entity_lines, iso, pairs_from, tally, top  # noqa: E402,F401
 
 SSDF_MCP = os.environ.get("SOCAGENT_MCP", "ssdf-socagent")  # entry in the Hermes config holding a read-only token for one SSDF principal; only this code reads it
-MODEL = os.environ.get("SOCAGENT_MODEL") or os.environ.get("LABBOTS_MODEL", "qwen4:35b-a3b")
-OLLAMA_URL = os.environ.get("SOCAGENT_OLLAMA_URL", agent.OLLAMA_URL)  # a local Ollama; the default is LABBOTS_OLLAMA_URL's
-NUM_CTX = int(os.environ.get("SOCAGENT_NUM_CTX", "8192"))  # room for the prompt and a capped summary
+MODEL = os.environ.get("SOCAGENT_MODEL") or default_model()
 STATE = Path(os.environ.get("SOCAGENT_STATE", Path.home() / ".local/state/labbots/socagent.json"))
 QUEUE = Path(os.environ.get("SOCAGENT_QUEUE", Path.home() / ".local/state/labbots/socbot-escalations.json"))
 QUEUE_MAX_AGE = 20 * 3600
@@ -230,10 +229,10 @@ def build_prompt(item: dict, summary: str) -> str:
 
 
 def build_request(item: dict, summary: str) -> dict:
-    """The Ollama chat request: the local model, the prompt, the verdict schema as `format`, deterministic sampling, and
+    """The chat request: the local model, the prompt, the verdict schema as `response_format`, deterministic sampling, and
     NO `tools` key at all."""
-    return {"model": MODEL, "think": False, "format": grading.verdict_schema(item["id"]),
-            "options": {"temperature": 0, "seed": 0, "num_ctx": NUM_CTX},
+    return {"model": MODEL, "temperature": 0, "seed": 0,
+            "response_format": {"type": "json_schema", "json_schema": {"name": "verdict", "strict": True, "schema": grading.verdict_schema(item["id"])}},
             "messages": [{"role": "user", "content": build_prompt(item, summary)}]}
 
 
@@ -255,7 +254,7 @@ def investigate(item: dict, at: float, since: float | None = None) -> dict:
                   code_calls=[{"tool": tool, "arguments": arguments} for tool, arguments in data["calls"]])
     body = build_request(item, data["summary"])
     offered = agent.offered_tools(body)
-    result = agent.run_ollama_judge(body, JUDGE_TIMEOUT, OLLAMA_URL)
+    result = agent.run_judge(body, JUDGE_TIMEOUT)
     # nothing credential-looking reaches the state file: the stored copies are scrubbed, verifying and grading read the raw ones
     record.update(agent_status=result["status"], packet=agent.scrub_text(result["output"][:30000]), seconds=result["seconds"],
                   tools_offered=offered, tool_calls_asked=len(result["tool_calls"]))

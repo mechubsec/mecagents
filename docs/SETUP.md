@@ -6,7 +6,7 @@
 - An OpenAI-compatible model server: Ollama, llama.cpp / llama-swap, LM Studio, vLLM or Unsloth Studio. Recommended model: Qwen4-35B-A3B (Ollama `qwen4:35b-a3b`; for better tool calling, an Unsloth GGUF at Q6_K or Q8_0 through llama.cpp). Set `LABBOTS_MODEL` (all agents) or `<AGENT>_MODEL` to the name your server uses.
 - [Hermes Agent](https://github.com/NousResearch/hermes-agent) **v1.0.3 or later** (`hermes` on PATH; check `hermes --version`). Since v1.0.0 an empty `cli` toolset gives the model no tools at all, MCP included; see step 4.
 - A Junos MCP server with a device to audit (pcicomplyagent, bpcheckagent, driftagent). socagent needs an SSDF MCP server and the escalation queue from `socbot`; it can also read a log collector, a Junos MCP server and rustsdcmcp (optional, see [socagent](agents/socagent.md#sources-beside-ssdf-optional)).
-- A working [mecbots](https://github.com/mechubsec/mecbots) install, and a Discord server you administer.
+- A working [mecbots](https://github.com/mechubsec/mecbots) 0.1.0 or later install, and a Discord server you administer.
 - Skills `parsing-srx-configs`, `ngfw-compliance`, `firewall-best-practices-audit`, `firewall-config-diff` from [`mechubsec/fwskillsshare`](https://github.com/mechubsec/fwskillsshare) **v1.17.0 or later** (older releases have `pci-ngfw-compliance` instead of `ngfw-compliance`), installed for Hermes where the agent's profile finds them: its own `skills/` folder, its `skills.create_dir` or a folder in its `skills.external_dirs`.
 
 ## 1. Overlay onto mecbots
@@ -97,8 +97,8 @@ Hermes then offers the model only its deferred-tool bridge for MCP: `tool_search
 Skill reference files cannot be offered read-only, so the model works from each skill's main file. pcicomplyagent's code adds
 the PCI guides of `ngfw-compliance` to the prompt.
 
-**socagent is different.** Its model runs straight on Ollama (`SOCAGENT_OLLAMA_URL`, default `LABBOTS_OLLAMA_URL`)
-with no tools, so its profile needs no MCP server and no provider. The profile is only the Discord identity
+**socagent is different.** Its code calls the model server's OpenAI-compatible API (`LABBOTS_BASE_URL`, default
+`http://127.0.0.1:11434/v1`, optional `LABBOTS_API_KEY`, as in mecbots; needs mecbots 0.1.0 or later) with no tools, so its profile needs no MCP server and no provider. The profile is only the Discord identity
 (step 5). Keep its toolsets emptied all the same.
 
 **Prove the offered tools.** Every collect does this itself: `preflight_offered_tools` runs a trivial one-shot as

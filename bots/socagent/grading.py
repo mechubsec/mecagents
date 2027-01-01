@@ -34,8 +34,8 @@ CAPS = {"summary": 400, "next_step": 200, "fact": 250, "entity": 80}
 
 
 def verdict_schema(item_id: str) -> dict:
-    """The JSON schema handed to Ollama's `format` (structured output): the exact verdict shape, `item` pinned to the id.
-    Ollama constrains decoding to it; parse_verdict still checks everything, because a schema is not a guarantee."""
+    """The JSON schema sent as `response_format` (structured output): the exact verdict shape, `item` pinned to the id.
+    The model server is asked to constrain decoding to it; parse_verdict still checks everything, because a schema is not a guarantee."""
     text = {"type": "string"}
     return {
         "type": "object",
