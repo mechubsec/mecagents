@@ -130,7 +130,7 @@ def test_invalid_block_is_refused_with_a_reason():
 
 def test_fields_are_capped_and_lowercased():
     (one,), _ = grading.structured_changes(block(change(effect="word " * 200, risk="HIGH", obj="A-" * 150)), DIFF)
-    assert len(one["effect"]) == 300 and one["risk"] == "high" and len(one["object"]) == 80
+    assert len(one["effect"]) == 300 and one["risk"] == "high" and len(one["object"]) == 200
 
 
 # --- grading criteria ------------------------------------------------------------------------------------
@@ -229,6 +229,24 @@ def test_aborted_agent_run_is_graded_as_failure(tmp_path, monkeypatch):
     saved = run()
     assert saved["outcome"] == "graded" and saved["passed"] is False and saved["changes_source"] == "none"
     assert any(name == "run finished" and not ok for name, ok, _ in saved["grade"])
+
+
+def test_grade_comes_from_the_changes_when_valid_and_from_the_prose_otherwise(monkeypatch):
+    names = ["global/ALLOW-WEB", "CDE/untrust/NEW-ONE", "CDE/untrust/OLD-ONE"]
+    monkeypatch.setattr(collect.agent, "preflight_offered_tools", lambda *a: list(BRIDGE))
+    monkeypatch.setattr(collect.agent, "session_facts", lambda *a: {"tools_offered": list(BRIDGE), "calls": GOOD_CALLS})
+
+    def finds(output):
+        monkeypatch.setattr(collect.agent, "run_hermes", lambda *a: {"status": "ok", "output": output, "files": {}, "session_id": "s1", "seconds": 1})
+        run = {"phases": {}}
+        collect.run_agent_and_grade(run, lambda: None, DIFF)
+        return run["grade_basis"], [ok for name, ok, _ in run["grade"] if name.startswith("finds ")]
+
+    prose = " ".join(names) + " changed.\n"
+    assert finds(prose + block(change())) == ("structured changes", [False, False, True])  # names only in prose do not count
+    # "none" risk still names the policy, and a field masked in the saved record does not hide the name
+    assert finds(block(*(change(obj=name, risk="none", effect='secret "hunter2"') for name in names))) == ("structured changes", [True] * 3)
+    assert finds(prose) == ("from text (no structured changes)", [True] * 3)
 
 
 def test_device_assertion_and_no_hypervisor_reference():

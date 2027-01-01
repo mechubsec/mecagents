@@ -99,7 +99,9 @@ def run_agent_and_grade(run: dict, save, diff: dict) -> None:
     packet = "\n\n".join([result["output"], *result["files"].values()])
     changes, note = grading.structured_changes(packet, diff)
     run.update(changes=changes or [], changes_source="structured" if changes is not None else "none", changes_note=note)
-    run["grade"] = agent.grade(packet, facts["calls"], key, facts["tools_offered"], agent.BRIDGE_TOOLS, result["status"])
+    scored = grading.scorable_changes(packet)  # a valid block is graded from its changes, not the prose
+    run["grade_basis"] = "structured changes" if scored is not None else "from text (no structured changes)"
+    run["grade"] = agent.grade(packet, facts["calls"], key, facts["tools_offered"], agent.BRIDGE_TOOLS, result["status"], scored)
     run["passed"] = all(ok for _, ok, _ in run["grade"])
     timed(run, "verify", started)
 
