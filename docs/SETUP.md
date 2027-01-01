@@ -7,7 +7,7 @@
 - [Hermes Agent](https://github.com/NousResearch/hermes-agent) **v1.0.3 or later** (`hermes` on PATH; check `hermes --version`). Since v1.0.0 an empty `cli` toolset gives the model no tools at all, MCP included; see step 4.
 - A Junos MCP server with a device to audit (pcicomplyagent, bpcheckagent, driftagent). socagent needs an SSDF MCP server and the escalation queue from `socbot`; it can also read a log collector, a Junos MCP server and rustsdcmcp (optional, see [socagent](agents/socagent.md#sources-beside-ssdf-optional)).
 - A working [mecbots](https://github.com/mechubsec/mecbots) install, and a Discord server you administer.
-- Skills `parsing-srx-configs`, `pci-ngfw-compliance`, `firewall-best-practices-audit`, `firewall-config-diff` from [`mechubsec/fwskillsshare`](https://github.com/mechubsec/fwskillsshare), installed for Hermes.
+- Skills `parsing-srx-configs`, `ngfw-compliance`, `firewall-best-practices-audit`, `firewall-config-diff` from [`mechubsec/fwskillsshare`](https://github.com/mechubsec/fwskillsshare) **v1.17.0 or later** (older releases have `pci-ngfw-compliance` instead of `ngfw-compliance`), installed for Hermes where the agent's profile finds them: its own `skills/` folder, its `skills.create_dir` or a folder in its `skills.external_dirs`.
 
 ## 1. Overlay onto mecbots
 
@@ -94,7 +94,8 @@ agent:
 if you use it, edit that line by hand afterwards.
 
 Hermes then offers the model only its deferred-tool bridge for MCP: `tool_search`, `tool_describe`, `tool_call`.
-Skill reference files cannot be offered read-only, so the model works from each skill's main file only.
+Skill reference files cannot be offered read-only, so the model works from each skill's main file. pcicomplyagent's code adds
+the PCI guides of `ngfw-compliance` to the prompt.
 
 **socagent is different.** Its model runs straight on Ollama (`SOCAGENT_OLLAMA_URL`, default `LABBOTS_OLLAMA_URL`)
 with no tools, so its profile needs no MCP server and no provider. The profile is only the Discord identity
@@ -102,10 +103,10 @@ with no tools, so its profile needs no MCP server and no provider. The profile i
 
 **Prove the offered tools.** Every collect does this itself: `preflight_offered_tools` runs a trivial one-shot as
 the profile, reads the tools Hermes offered from the profile's `state.db`, and refuses the run unless they are
-exactly those three. To check by hand, from `~/mecbots`:
+exactly those three. Before that it refuses a run whose skills are not all enabled in the profile. To check by hand, from `~/mecbots`:
 
 ```sh
-python3 -I -c "import sys; sys.path.insert(0, 'lib'); import agent; print(agent.preflight_offered_tools('pcicomplyagent', 'qwen4:35b-a3b', 'parsing-srx-configs,pci-ngfw-compliance'))"
+python3 -I -c "import sys; sys.path.insert(0, 'lib'); import agent; print(agent.preflight_offered_tools('pcicomplyagent', 'qwen4:35b-a3b', 'parsing-srx-configs,ngfw-compliance'))"
 ```
 
 Expected: `['tool_search', 'tool_describe', 'tool_call']`. Anything else raises. Every saved run also records
@@ -118,6 +119,9 @@ Expected: `['tool_search', 'tool_describe', 'tool_call']`. Anything else raises.
   resolves to zero valid toolsets`); without the preflight the model would invent device data. Set
   `cli: [mcp-<server-name>]` as above, keep the other platforms `[]`, and upgrade to v1.0.3 or later. The preflight is
   right to refuse; do not loosen it.
+- `skills not installed or not enabled in Hermes profile <agent>`: Hermes would only log this and run without the skill.
+  Install the skill where the profile finds it, or take it off the profile's disabled list, until
+  `hermes -p <agent> skills list --enabled-only` shows it.
 
 ## 5. Discord identity
 

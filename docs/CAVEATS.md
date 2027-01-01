@@ -32,7 +32,8 @@
   which cannot be checked by name. *unverified*: the rule is not on the device, or nothing was checkable. None
   of them says the model's judgement is correct. socagent's *seen* is an exact match against the data code fetched.
 - **Skill reference files are not available.** Hermes cannot offer them read-only, so the model works from each
-  skill's main file only.
+  skill's main file only. The exception is pcicomplyagent: code puts the two PCI guides of `ngfw-compliance` (18 KB) in its prompt.
+  That prompt has not been measured with a real model.
 - **No answer key for driftagent or socagent.** Their grades cover safety and anchoring, not correctness. socagent's
   grade covers that no tools were offered, that the verdict was valid, and that a cited entity was seen.
   bpcheckagent's key is derived from the config by simple rules and covers only what those rules read.

@@ -17,6 +17,7 @@ of model text."""
 
 import contextlib
 import fcntl
+import glob
 import json
 import os
 import re
@@ -138,9 +139,40 @@ def run_hermes(profile: str, model: str, skills: str, prompt: str, timeout: int,
             "seconds": round(time.time() - started)}
 
 
+def assert_skills_enabled(profile: str, skills: str, runner=subprocess.run) -> None:
+    """Raise unless Hermes lists every skill in `skills` (comma separated) as enabled for the profile. Hermes itself only
+    logs a missing or disabled skill and runs without it, as long as one of them loads."""
+    with tempfile.TemporaryDirectory(prefix="agent-skills.") as scratch:  # like run_hermes: no project skills from the current directory
+        listing = runner(["hermes", "-p", profile, "skills", "list", "--enabled-only"], cwd=scratch, capture_output=True, encoding="utf-8",
+                         errors="replace", timeout=120, env={**os.environ, "COLUMNS": "400"})  # wide: a wrapped name would not match
+    enabled = set(re.findall(r"^│ (\S+) +│", listing.stdout, re.M))
+    missing = [skill for skill in skills.split(",") if skill not in enabled]
+    if missing:
+        failed = f" (`hermes skills list`: exit {listing.returncode})" if listing.returncode else ""
+        raise RuntimeError(f"skills not installed or not enabled in Hermes profile {profile}: {', '.join(missing)}{failed}")
+
+
+def skill_reference(profile: str, relative: str) -> str:
+    """The text of a skill's reference file (`<skill>/references/...`), from the profile's own skills, its
+    `skills.create_dir` or its `skills.external_dirs`, in Hermes' order. The model has no file tool, so code puts such a
+    file in the prompt."""
+    import yaml
+    home = Path.home() / ".hermes/profiles" / profile
+    config = (yaml.safe_load((home / "config.yaml").read_text()) or {}).get("skills") or {}
+    external = config.get("external_dirs") or []
+    external = [external] if isinstance(external, str) else external
+    for entry in ["skills", config.get("create_dir") or "skills", *external]:
+        root = home / os.path.expandvars(os.path.expanduser(entry))
+        for path in sorted(glob.glob(f"{glob.escape(str(root))}/**/{relative}", recursive=True)):
+            return Path(path).read_text()
+    raise FileNotFoundError(f"{relative} is not in the skills of Hermes profile {profile}")
+
+
 def preflight_offered_tools(profile: str, model: str, skills: str, runner=subprocess.run) -> list[str]:
-    """Run a trivial one-shot as the profile and return the tools the model was offered, raising (before the real
-    run) unless that is only the MCP bridge. Costs one short model call; it also warms the model."""
+    """Check that the profile has every skill, then run a trivial one-shot as the profile and return the tools the model
+    was offered, raising (before the real run) unless that is only the MCP bridge. Costs one short model call; it also
+    warms the model."""
+    assert_skills_enabled(profile, skills, runner)
     result = run_hermes(profile, model, skills, "Reply with exactly: OK", 600, runner)
     if not result["session_id"]:
         raise RuntimeError(f"preflight one-shot did not start ({result['status']})")

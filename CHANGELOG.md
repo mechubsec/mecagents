@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Needs fwskillsshare v1.17.0 or later.** That release merged `pci-ngfw-compliance` into `ngfw-compliance`. pcicomplyagent still asked for the old name; Hermes only logs a missing skill, so the agent ran without any PCI skill and nothing in the run record said so. Install `ngfw-compliance` for the pcicomplyagent profile and enable it there (#8).
+- pcicomplyagent: code adds the skill's PCI guides (`framework-guide.md` and `control-mapping.md`) to the prompt, because the merged skill's main file only points at them and the model cannot open files.
+- The preflight of pcicomplyagent, bpcheckagent and driftagent refuses a run when a skill it needs is not installed or not enabled in the Hermes profile.
+
 ## 0.1.0
 
 Still alpha quality. Needs mecbots 0.0.2 or later; the exact socagent window needs mecbots 0.0.3.
