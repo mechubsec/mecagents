@@ -16,7 +16,5 @@ New agents, new optional variables and tighter checks are minor; fixes and docs 
 
 ## Required mecbots
 
-The next version (0.2.0, unreleased) needs **mecbots 0.1.0 or later**.
-
-mecagents 0.1.1 needs **mecbots 0.0.2 or later** (0.0.3 for the exact socagent evidence window). mecbots has the socbot escalation queue that
+mecagents 0.2.0 needs **mecbots 0.1.0 or later**. mecbots has the socbot escalation queue that
 `socagent` reads and a runner that scrubs Discord text and keeps full reports local.
