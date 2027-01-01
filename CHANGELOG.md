@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- **For version 0.2.0. Needs mecbots 0.1.0 or later.** socagent calls the OpenAI-compatible `/chat/completions` with a JSON-schema `response_format` at `LABBOTS_BASE_URL` (optional `LABBOTS_API_KEY`), not Ollama's `/api/chat`. `SOCAGENT_OLLAMA_URL`, `LABBOTS_OLLAMA_URL` and `SOCAGENT_NUM_CTX` are no longer read: set `LABBOTS_BASE_URL`, and set the context size (8192 or more) on the model server.
+## 0.2.0
+
+Still alpha quality. Needs mecbots 0.1.0 or later.
+
+- **Breaking:** socagent calls the OpenAI-compatible `/chat/completions` with a JSON-schema `response_format` at `LABBOTS_BASE_URL` (optional `LABBOTS_API_KEY`), not Ollama's `/api/chat`. `SOCAGENT_OLLAMA_URL`, `LABBOTS_OLLAMA_URL` and `SOCAGENT_NUM_CTX` are no longer read: set `LABBOTS_BASE_URL`, and set the context size on the model server. Ollama users: give the server a context of at least 8192. Not yet verified against a live model.
 - driftagent: a run with a valid changes block is graded from those changes, not from the prose; a policy named only in the prose no longer counts. Without a valid block the prose is graded as before. The `object` cap is now 200 characters, so a long `from/to/policy` name is not cut.
 - driftagent: the saved state no longer withholds SSH algorithm settings such as `hostkey-algorithm ssh-ed25519`. The shared scrub now has the exemption driftagent's line filter had; every other credential check is unchanged.
 
