@@ -76,6 +76,8 @@ systemctl --user enable --now labbot-pcicomplyagent-collect.timer labbot-pcicomp
 
 The four agents, the rules that contain them and the other guides are in [docs/REFERENCE.md](docs/REFERENCE.md). Read the [known issues](docs/CAVEATS.md) before you rely on a result.
 
+Report vulnerabilities privately through the [report form](https://github.com/mechubsec/mecagents/security/advisories/new), not in a public issue; see the [security policy](https://github.com/mechubsec/.github/blob/main/SECURITY.md).
+
 ## Version history
 
 Versions and the features added in each one are in [CHANGELOG.md](CHANGELOG.md).
