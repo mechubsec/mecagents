@@ -56,6 +56,5 @@
 
 ## Known issues (from review, not yet fixed)
 
-- **`driftagent` is still graded from the model's prose**, not from a findings list.
 - **The whole-record scrub is broad**: a value under any key containing "token" or "secret", and any run of 32 or
   more base64-like characters, is withheld from saved runs and reports, credential or not.

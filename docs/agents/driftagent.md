@@ -31,6 +31,7 @@ the change means, and only when there is one.
 Against a **derived key**: every policy the diff touched must be named, as `from-zone/to-zone/name` (or `global/name`),
 so the same name in two zone pairs is two objects and one mention cannot cover both; address-book entries are
 `book/name`. Plus the tool-use criteria.
+With a valid changes block a policy counts only when a change names it as its `object`; without one the prose is read.
 Configs are compared as sets of lines, so a pure reorder is not drift, and lines holding a credential field
 (`encrypted-password`, `pre-shared-key`, `private-key`, `secret "..."`, `authentication-key`, SNMP community...) or key material
 (PEM `-----BEGIN`, SSH keys) are dropped from both sides, so a rotated secret is invisible. A field counts as a whole token followed by

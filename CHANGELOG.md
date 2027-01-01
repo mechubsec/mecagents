@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- driftagent: a run with a valid changes block is graded from those changes, not from the prose; a policy named only in the prose no longer counts. Without a valid block the prose is graded as before. The `object` cap is now 200 characters, so a long `from/to/policy` name is not cut.
 - driftagent: the saved state no longer withholds SSH algorithm settings such as `hostkey-algorithm ssh-ed25519`. The shared scrub now has the exemption driftagent's line filter had; every other credential check is unchanged.
 
 ## 0.1.1

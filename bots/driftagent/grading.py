@@ -26,7 +26,7 @@ PLACEHOLDER = re.compile(r'"?\[REDACTED\]"?|"?<redacted>"?|\*{3,}|"?\$\d\$\S+', 
 KINDS = {"policy", "address", "zone", "interface", "other"}
 RISKS = {"high", "medium", "low", "none"}
 CHANGE_KEYS = ("object", "kind", "effect", "risk", "evidence")
-CHANGE_CAPS = {"object": 80, "kind": 20, "effect": 300, "risk": 20, "evidence": 300}
+CHANGE_CAPS = {"object": 200, "kind": 20, "effect": 300, "risk": 20, "evidence": 300}
 POLICY = re.compile(r"^security policies (?:from-zone (\S+) to-zone (\S+)|global) policy (\S+)")
 ADDRESS = re.compile(r"^security address-book (\S+) address(?:-set)? (\S+)")
 OBJECT_PATTERNS = [  # (regex over the line after "set "/"deactivate ", kind; every group names an object)
@@ -113,6 +113,18 @@ def derive_key(objects: dict[str, str]) -> dict:
             "must_find_concepts": {}, "soft": [], "must_not_flag": [], "forbidden_phrases": FORBIDDEN_PHRASES}
 
 
+def parse_changes(packet: str):
+    """(changes, note): the packet's last ```json `changes` block, strictly parsed and capped, or (None, reason)."""
+    return strict_json_items(packet, "changes", "change", CHANGE_KEYS, {"kind": KINDS, "risk": RISKS}, CHANGE_CAPS)
+
+
+def scorable_changes(packet: str) -> list[dict] | None:
+    """The changes in the shape lib/agent.py scores findings in, or None when there is no valid block. Read before any
+    credential masking, so a masked field cannot hide that a policy was named; only agent.grade may see these."""
+    items, _ = parse_changes(packet)
+    return None if items is None else [{"rule": item["object"], "severity": item["risk"], "summary": item["effect"]} for item in items]
+
+
 def structured_changes(packet: str, diff: dict):
     """(changes, note): the packet's last ```json block `{"changes": [...]}`, strictly parsed (exactly the keys object,
     kind, effect, risk, evidence; kind and risk from fixed lists; capped), each checked against the code's diff:
@@ -120,7 +132,7 @@ def structured_changes(packet: str, diff: dict):
     field that looks like a credential is replaced by [withheld] and the change is marked withheld),
     object touched (evidence is not a changed line), unverified (the object is not one the diff touched).
     Returns (None, reason) when the block is missing or invalid."""
-    items, note = strict_json_items(packet, "changes", "change", CHANGE_KEYS, {"kind": KINDS, "risk": RISKS}, CHANGE_CAPS)
+    items, note = parse_changes(packet)
     if items is None:
         return None, note
 
