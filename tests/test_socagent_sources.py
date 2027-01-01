@@ -431,7 +431,7 @@ def test_investigate_with_several_sources_records_them_and_the_report_counts_per
             "calls": [("collector:count", {}), ("collector:lines", {}), ("junos:execute_junos_command", {})], "failed": ["sdc"]}
     monkeypatch.setattr(collect, "gather", lambda item, at, since, names: data)
     reply = json.dumps({"item": DENY["id"], "verdict": "benign", "confidence": "low", "summary": "s", "evidence": [{"fact": "f", "entities": ["192.0.2.44"]}], "next_step": "n"})
-    monkeypatch.setattr(collect.agent, "run_ollama_judge", lambda body, *args: {"status": "ok", "output": reply, "tool_calls": [], "seconds": 1})
+    monkeypatch.setattr(collect.agent, "run_judge", lambda body, *args: {"status": "ok", "output": reply, "tool_calls": [], "seconds": 1})
     record = collect.investigate(DENY, AT)
     assert record["sources"] == ["collector", "junos", "sdc"] and record["sources_failed"] == ["sdc"] and record["passed"] is True
     text = "\n".join(report.item_block(record))
@@ -441,7 +441,7 @@ def test_investigate_with_several_sources_records_them_and_the_report_counts_per
 def test_every_source_failing_is_could_not_run_with_no_model(monkeypatch):
     monkeypatch.setattr(collect.sources, "selected", lambda: ["collector", "sdc"])
     monkeypatch.setattr(collect, "gather", lambda *args: (_ for _ in ()).throw(RuntimeError("no source answered (x)")))
-    monkeypatch.setattr(collect.agent, "run_ollama_judge", lambda *args: pytest.fail("the model must not run"))
+    monkeypatch.setattr(collect.agent, "run_judge", lambda *args: pytest.fail("the model must not run"))
     record = collect.investigate(DENY, AT)
     assert record["outcome"] == "could not run" and "the sources did not answer" in record["reason"]
 

@@ -27,9 +27,9 @@ this queue; see [VERSIONING](../VERSIONING.md).
    the last hour, first and last seen, ports, rules and signatures. The `ENFORCEMENT` lines give the firewalls on the
    path (and on what basis), the rules SSDF saw govern the flows, and the rules configured there. A reply that hits
    its row limit is marked "counts are a floor". The summary is the model's only input about the data.
-2. **The model judges, with no tools.** One call to a local Ollama model (`/api/chat`) gets the item and the summary
-   as tagged data. The request has no `tools` key, and `run_ollama_judge` refuses to send one that does. The call uses
-   Ollama's structured output: the verdict's JSON schema goes in `format`, with temperature 0 and a fixed seed. The
+2. **The model judges, with no tools.** One OpenAI-compatible call (`{LABBOTS_BASE_URL}/chat/completions`) to a local model gets the item and
+   the summary as tagged data. The request has no `tools` key, and `run_judge` refuses to send one that does. The call uses
+   structured output: the verdict's JSON schema goes in `response_format`, with temperature 0 and a fixed seed. The
    verdict is `{item, verdict, confidence, summary, evidence: [{fact, entities}], next_step}`, with `verdict` one of
    `benign`, `needs-human`, `suspicious`. There is no Hermes run, no MCP server behind the model and no skill.
 3. **Code checks.** See the next two sections.
@@ -144,13 +144,14 @@ reads those fields. The config versions were refused (HTTP 403): the lab's read 
 | `SOCAGENT_FIREWALL_MAP` | none |
 | `SOCAGENT_MCP` | `ssdf-socagent` (the collector's own SSDF entry; the model never gets it) |
 | `SOCAGENT_MODEL` | `LABBOTS_MODEL`, else `qwen4:35b-a3b` |
-| `SOCAGENT_OLLAMA_URL` | `LABBOTS_OLLAMA_URL`, else `http://127.0.0.1:11434` |
-| `SOCAGENT_NUM_CTX` | `8192` |
+| `LABBOTS_BASE_URL` | `http://127.0.0.1:11434/v1`; optional `LABBOTS_API_KEY` |
 | `SOCAGENT_STATE` | `~/.local/state/labbots/socagent.json` |
 | `SOCAGENT_QUEUE` | `~/.local/state/labbots/socbot-escalations.json` |
 
-Keep the Ollama URL local: the design assumes a sovereign model. `SOCAGENT_PROFILE` is no longer read. The
-`socagent` Hermes profile is now only the Discord identity that `run_bot.py` posts with, and it needs no MCP server.
+socagent needs **mecbots 0.1.0 or later** (`lib/llm.py`). Keep the model URL local: the design assumes a sovereign model.
+The context size is set on the model server, not by socagent: give it at least 8192 tokens (Ollama:
+`OLLAMA_CONTEXT_LENGTH`), because a server may silently cut a longer prompt.
+`SOCAGENT_PROFILE` is no longer read. The `socagent` Hermes profile is now only the Discord identity that `run_bot.py` posts with, and it needs no MCP server.
 
 ## Schedule
 
