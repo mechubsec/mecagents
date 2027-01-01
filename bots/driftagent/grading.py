@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
-from agent import SECRET_LINE, looks_like_credential, strict_json_items  # noqa: E402
+from agent import ALGORITHM_LINE, SECRET_LINE, looks_like_credential, strict_json_items  # noqa: E402
 
 DEVICE = os.environ.get("DRIFTAGENT_DEVICE", "lab-vsrx")  # placeholder: name of your target device in the Junos MCP server
 READ_TOOLS = ["get_device_list", "get_router_list", "gather_device_facts", "get_junos_config", "junos_config_diff"]
@@ -34,9 +34,6 @@ OBJECT_PATTERNS = [  # (regex over the line after "set "/"deactivate ", kind; ev
     (re.compile(r"^applications application(?:-set)? (\S+)"), "other"),
     (re.compile(r"^security nat \S+ rule-set (\S+)(?: rule (\S+))?"), "other"),
 ]
-# an SSH algorithm-name setting (`hostkey-algorithm ssh-ed25519`): it only matches SECRET_LINE through the key-type name, and holds no key
-ALGORITHM_LINE = re.compile(r"^(?:set|deactivate) system services ssh (?:hostkey-algorithm(?:-list)?|pubkey-algorithm|key-exchange|ciphers|macs)(?: (?:\[|\]|(?!\S*key)[\w@.+-]{1,48}))+$")
-KEY_TYPE = re.compile(r"ssh-(?:rsa|ed25519|ecdsa|dss)")
 ZONE_INTERFACE = re.compile(r"^security zones security-zone \S+ interfaces (\S+)")
 INTERFACE = re.compile(r"^interfaces (\S+)(?: unit (\d+))?")
 
@@ -46,7 +43,7 @@ def holds_credential(line: str) -> bool:
     names (`ssh-ed25519`) looked like one: any other credential field or blob on the line still counts."""
     if not SECRET_LINE.search(line):
         return False
-    return not (ALGORITHM_LINE.match(line) and not looks_like_credential(KEY_TYPE.sub("algorithm", line)))
+    return not (ALGORITHM_LINE.match(line) and not looks_like_credential(line))
 
 
 def normalise(config_text: str) -> list[str]:

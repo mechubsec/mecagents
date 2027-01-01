@@ -449,12 +449,17 @@ SECRET_LINE = re.compile(
 # what model text must not carry into a report or a state file: the above (any case), a Junos crypt string, a long base64 or hex blob
 CREDENTIAL_TEXT = re.compile(SECRET_LINE.pattern + r"|[A-Za-z0-9+/]{32,}={0,2}|(?<![\w-])[0-9A-Fa-f]{24,}(?![\w-])", re.I)
 WITHHELD = "[line withheld: credential-like]"
+# an SSH algorithm-name setting (`hostkey-algorithm ssh-ed25519`): it only matches SECRET_LINE through the key-type name, and holds no key
+ALGORITHM_LINE = re.compile(r"^(?:(?:set|deactivate) )?system services ssh (?:hostkey-algorithm(?:-list)?|pubkey-algorithm|key-exchange|ciphers|macs)(?: (?:\[|\]|(?!\S*key)[\w@.+-]{1,48}))+$")
+KEY_TYPE = re.compile(r"ssh-(?:rsa|ed25519|ecdsa|dss)")
 
 
 def looks_like_credential(text: str) -> bool:
     """True when model text contains something that looks like a credential (see CREDENTIAL_TEXT), in any case, also when
-    it sits inside a JSON string (`secret \\"x\\"`)."""
+    it sits inside a JSON string (`secret \\"x\\"`). On an SSH algorithm setting the key-type names do not count."""
     text = text or ""
+    if ALGORITHM_LINE.match(text):
+        text = KEY_TYPE.sub("algorithm", text)
     return bool(CREDENTIAL_TEXT.search(text) or CREDENTIAL_TEXT.search(text.replace('\\"', '"')))
 
 
