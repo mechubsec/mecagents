@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- driftagent: the saved state no longer withholds SSH algorithm settings such as `hostkey-algorithm ssh-ed25519`. The shared scrub now has the exemption driftagent's line filter had; every other credential check is unchanged.
+
 ## 0.1.1
 
 Still alpha quality. Needs mecbots 0.0.2 or later; the exact socagent window needs mecbots 0.0.3.

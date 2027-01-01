@@ -346,6 +346,17 @@ def test_ssh_algorithm_settings_are_kept_but_key_material_is_not():
     assert grading.normalise("\n".join(dropped)) == []
 
 
+def test_the_saved_record_keeps_ssh_algorithm_settings_but_withholds_secrets():
+    import agent
+    kept = ["set system services ssh hostkey-algorithm ssh-ed25519", "deactivate system services ssh hostkey-algorithm ssh-rsa",
+            "system services ssh hostkey-algorithm ssh-ed25519"]
+    assert agent.scrub_record({"diff": {"added": kept}}) == {"diff": {"added": kept}}
+    withheld = ["set system services ssh hostkey-algorithm ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExample",
+                "set system services ssh ciphers ssh-rsa authentication-password hunter2", "set system services ssh ciphers PRIVATE-KEY ssh-rsa x",
+                'set system login user u authentication ssh-ed25519 "k"', "the key is ssh-ed25519 AAAAC3"]
+    assert [agent.scrub_text(line) for line in withheld] == [agent.WITHHELD] * len(withheld)
+
+
 # --- second review round ---------------------------------------------------------------------------------
 
 def test_key_material_lines_are_never_kept_but_object_names_are():

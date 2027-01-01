@@ -57,7 +57,5 @@
 ## Known issues (from review, not yet fixed)
 
 - **`driftagent` is still graded from the model's prose**, not from a findings list.
-- **`driftagent` reports a change to an SSH algorithm setting but the saved report withholds the line**, because
-  the shared scrub still treats key-type names (`ssh-ed25519`) as key material. Read the device for the detail.
 - **The whole-record scrub is broad**: a value under any key containing "token" or "secret", and any run of 32 or
   more base64-like characters, is withheld from saved runs and reports, credential or not.
